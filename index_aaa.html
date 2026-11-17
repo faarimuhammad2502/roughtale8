@@ -259,6 +259,16 @@
       color: #fb923c;
       box-shadow: 0 0 25px rgba(249, 115, 22, 0.35);
     }
+
+    /* Contextual HUD: no static text during play. The district label stays in
+       the DOM as the source of truth that drives the zone toast. */
+    #zone-display { display: none; }
+    #btn-open-menu { display: none; }
+    #hud-condition {
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    #hud-condition.active { opacity: 1; }
     #anomaly-alert {
       position: absolute;
       top: 92px;
@@ -1192,34 +1202,8 @@
   <!-- HUD Overlay -->
   <div id="hud-overlay">
     <div class="hud-top">
-      <div class="hud-brand">
-        <div class="game-title">ROUGHTALE8</div>
-        <div class="game-subtitle" id="cam-mode-label">CAMERA: RE4 OVER-THE-SHOULDER [V]</div>
-      </div>
       <div class="zone-indicator" id="zone-display">DISTRICT 8 : CENTRAL PROMENADE</div>
       <div class="top-controls">
-        <div class="shard-counter" id="shard-counter">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"></polygon>
-          </svg>
-          <span id="shard-counter-text">SHARDS: 0 / 5</span>
-        </div>
-        <button class="hud-btn" id="btn-audio-toggle" title="Toggle Audio (BGM)">
-          <svg id="audio-icon-on" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-          </svg>
-          <svg id="audio-icon-off" style="display:none;" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <line x1="23" y1="9" x2="17" y2="15"></line>
-            <line x1="17" y1="9" x2="23" y2="15"></line>
-          </svg>
-          <span id="audio-toggle-text">AUDIO ON</span>
-        </button>
-        <div class="time-badge">
-          <div class="time-dot"></div>
-          <span>08:17 AM</span>
-        </div>
         <button class="menu-trigger-btn" id="btn-open-menu" title="Buka Terminal Protokol & Pengaturan (TAB / ESC)">
           <span class="bracket">[</span>
           <span>// PROTOKOL & PENGATURAN : TAB</span>
@@ -1252,20 +1236,9 @@
       <div class="bottom-left-cluster">
         <div class="radar-box">
           <canvas id="radar-canvas" width="120" height="120"></canvas>
-          <div class="radar-label">SECTOR RADAR</div>
-        </div>
-        <div class="hud-briefing-tag" id="hud-briefing-tag" title="Tekan TAB untuk membuka panduan survival & kontrol lengkap">
-          <span class="briefing-cycle">CYCLE 08 // PERSISTENCE PROTOCOL</span>
-          <span class="briefing-hint">TEKAN [TAB] UNTUK PANDUAN SURVIVAL & PENGATURAN</span>
         </div>
       </div>
-      <div class="vital-status">
-        <div>
-          <div class="vital-tag">SURVIVOR // CYCLE 08</div>
-          <div class="vital-name">EIDON</div>
-        </div>
-        <div class="ecg-badge" id="hud-condition">CONDITION: FINE</div>
-      </div>
+      <div class="ecg-badge" id="hud-condition">CONDITION: FINE</div>
     </div>
   </div>
 
@@ -5862,6 +5835,7 @@
           const condEl = document.getElementById('hud-condition');
           if (condEl) {
             condEl.innerText = 'CONDITION: [DESYNC // CORRUPTED]';
+            condEl.classList.add('active');
             condEl.style.borderColor = '#ef4444';
             condEl.style.color = '#ef4444';
             condEl.style.boxShadow = '0 0 18px rgba(239, 68, 68, 0.7)';
@@ -5876,6 +5850,7 @@
             setTimeout(() => {
               if (condEl) {
                 condEl.innerText = 'CONDITION: FINE';
+                condEl.classList.remove('active');
                 condEl.style.borderColor = '';
                 condEl.style.color = '';
                 condEl.style.boxShadow = '';
@@ -6022,13 +5997,12 @@
       "CAMERA: FIRST-PERSON VIEW [V]"
     ];
 
-    const camModeLabel = document.getElementById('cam-mode-label');
     const visorOverlay = document.getElementById('visor-overlay');
     const btnCamToggle = document.getElementById('btn-cam-toggle');
 
     function cycleCameraMode() {
       cameraMode = (cameraMode + 1) % 3;
-      camModeLabel.innerText = camModeNames[cameraMode];
+      showHudToast(camModeNames[cameraMode].replace(' [V]', ''), { duration: 1800 });
       playClickSound();
 
       if (cameraMode === 2) {
@@ -6158,7 +6132,6 @@
 
     const startOverlay = document.getElementById('start-overlay');
     const btnEnterWorld = document.getElementById('btn-enter-world');
-    const btnAudioToggle = document.getElementById('btn-audio-toggle');
     const ambientAudio = document.getElementById('ambient-audio');
     const promptContainer = document.getElementById('prompt-container');
     promptContainer.addEventListener('click', () => {
@@ -6178,6 +6151,32 @@
     const dialogBody = document.getElementById('dialog-body');
     const btnCloseDialog = document.getElementById('btn-close-dialog');
     const zoneDisplay = document.getElementById('zone-display');
+
+    let lastZoneLabel = 'DISTRICT 8 : CENTRAL PROMENADE';
+    let pendingZoneLabel = '';
+    let zonePendingTimer = null;
+
+    // Debounced so pacing back and forth over a district boundary does not
+    // flicker the toast. The label is only committed after it holds briefly.
+    function setZoneLabel(text, isAnomaly = false) {
+      zoneDisplay.classList.toggle('anomaly', isAnomaly);
+      if (text === lastZoneLabel) {
+        pendingZoneLabel = '';
+        if (zonePendingTimer) { clearTimeout(zonePendingTimer); zonePendingTimer = null; }
+        return;
+      }
+      if (text === pendingZoneLabel) return;
+      pendingZoneLabel = text;
+      if (zonePendingTimer) clearTimeout(zonePendingTimer);
+      const tone = isAnomaly ? 'warn' : 'info';
+      zonePendingTimer = setTimeout(() => {
+        lastZoneLabel = text;
+        pendingZoneLabel = '';
+        zonePendingTimer = null;
+        zoneDisplay.innerText = text;
+        showHudToast(text, { duration: 2800, tone });
+      }, 700);
+    }
     const shardCounter = document.getElementById('shard-counter');
 
     // Single contextual text channel. New toasts replace the current one so
@@ -6206,6 +6205,7 @@
       initAudioCtx();
       initBgmPipeline();
       startOverlay.classList.add('hidden');
+      showHudToast('DISTRICT 8 : CENTRAL PROMENADE', { duration: 2800 });
       if (ambientAudio) {
         ambientAudio.play().catch(e => console.log('Audio prevented:', e));
       }
@@ -6214,33 +6214,6 @@
     ['click', 'pointerdown', 'touchstart'].forEach(evt => {
       btnEnterWorld.addEventListener(evt, enterWorld, { passive: true });
     });
-
-    if (btnAudioToggle) {
-      btnAudioToggle.addEventListener('click', () => {
-        initAudioCtx();
-        initBgmPipeline();
-        const isPaused = ambientAudio.paused;
-        if (isPaused) {
-          ambientAudio.play().catch(e => console.log(e));
-          const iconOn = document.getElementById('audio-icon-on');
-          const iconOff = document.getElementById('audio-icon-off');
-          const toggleText = document.getElementById('audio-toggle-text');
-          if (iconOn) iconOn.style.display = 'block';
-          if (iconOff) iconOff.style.display = 'none';
-          if (toggleText) toggleText.innerText = 'AUDIO ON';
-          btnAudioToggle.classList.remove('muted');
-        } else {
-          ambientAudio.pause();
-          const iconOn = document.getElementById('audio-icon-on');
-          const iconOff = document.getElementById('audio-icon-off');
-          const toggleText = document.getElementById('audio-toggle-text');
-          if (iconOn) iconOn.style.display = 'none';
-          if (iconOff) iconOff.style.display = 'block';
-          if (toggleText) toggleText.innerText = 'AUDIO OFF';
-          btnAudioToggle.classList.add('muted');
-        }
-      });
-    }
 
     function openDialog(target, lockMovement = true) {
       isDialogOpen = lockMovement;
@@ -6754,19 +6727,15 @@
       // Zone Detection
       const p = playerGroup.position;
       if (p.x < -16 && p.z >= 20 && p.z <= 44) {
-        zoneDisplay.innerText = "[ALERT] SECTOR 07 : MAINTENANCE ALLEYWAY // ANOMALY DETECTED";
-        zoneDisplay.classList.add('anomaly');
+        setZoneLabel("[ALERT] SECTOR 07 : MAINTENANCE ALLEYWAY // ANOMALY DETECTED", true);
+      } else if (p.z > 58) {
+        setZoneLabel("DISTRICT 8 : NORTH PERIMETER & GATE 8 CHECKPOINT", false);
+      } else if (p.z >= -8 && p.z <= 22) {
+        setZoneLabel("DISTRICT 8 : THE MONUMENT PLAZA", false);
+      } else if (p.z >= -24 && p.z < -8) {
+        setZoneLabel("DISTRICT 8 : QUARANTINE MEDICAL OUTPOST & OVERPASS", false);
       } else {
-        zoneDisplay.classList.remove('anomaly');
-        if (p.z > 58) {
-          zoneDisplay.innerText = "DISTRICT 8 : NORTH PERIMETER & GATE 8 CHECKPOINT";
-        } else if (p.z >= -8 && p.z <= 22) {
-          zoneDisplay.innerText = "DISTRICT 8 : THE MONUMENT PLAZA";
-        } else if (p.z >= -24 && p.z < -8) {
-          zoneDisplay.innerText = "DISTRICT 8 : QUARANTINE MEDICAL OUTPOST & OVERPASS";
-        } else {
-          zoneDisplay.innerText = "DISTRICT 8 : CENTRAL PROMENADE";
-        }
+        setZoneLabel("DISTRICT 8 : CENTRAL PROMENADE", false);
       }
 
       drawRadar();
@@ -7118,7 +7087,7 @@
 
     function setSpecificCameraMode(mode) {
       cameraMode = mode;
-      camModeLabel.innerText = camModeNames[cameraMode];
+      showHudToast(camModeNames[cameraMode].replace(' [V]', ''), { duration: 1800 });
       playClickSound();
       updateCameraButtonsUI(cameraMode);
 
