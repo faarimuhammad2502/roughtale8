@@ -104,7 +104,7 @@
     /* Toast Notification for Memory Shards */
     #shard-toast {
       position: absolute;
-      top: 90px;
+      top: 148px;
       left: 50%;
       transform: translateX(-50%) translateY(-20px);
       background: rgba(10, 16, 28, 0.95);
@@ -2297,18 +2297,23 @@
     const sunLight = new THREE.DirectionalLight(0xffd3a3, 2.4);
     sunLight.position.set(-58, 58, 78);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 1536;
-    sunLight.shadow.mapSize.height = 1536;
+    // 1024² texels over a 64 m box (instead of 1536² over 124 m) is both
+    // cheaper to render and ~30% denser in shadow-map space, so contact
+    // shadows stay crisp while the frustum follows Eidon.
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
     sunLight.shadow.radius = 3;
-    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.bias = -0.00035;
     sunLight.shadow.camera.near = 0.5;
     sunLight.shadow.camera.far = 190;
-    const sBound = 62;
+    const sBound = 32;
     sunLight.shadow.camera.left = -sBound;
     sunLight.shadow.camera.right = sBound;
     sunLight.shadow.camera.top = sBound;
     sunLight.shadow.camera.bottom = -sBound;
     scene.add(sunLight);
+    // Needed so the sun can track Eidon without rotating the light direction.
+    scene.add(sunLight.target);
 
     // Cool rim light keeps silhouettes readable against the sunrise.
     const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.35);
@@ -3543,6 +3548,9 @@
       });
 
       addSolidCollider(x, z, 1.48, 4.95, rotY, 3.05, false);
+
+      // Static wreck: 49 authored meshes -> one mesh per material.
+      flattenStaticGroup(bus);
     }
     createAbandonedBus(3.2, 58, -0.42);
 
@@ -4234,10 +4242,17 @@
         });
 
         if (archetype === 'eidon') {
-          // Metallic Zipper Strip down the front opening
-          const zipper = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.48, 6), matChrome);
-          zipper.position.set(-0.02, 0.26, waistW * 0.75);
+          // Zip strip sits on the jacket's front surface (z ~= 0.168 at chest
+          // height) and only runs down the open chest area, so it reads as
+          // hardware rather than a floating line.
+          const zipper = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.22, 6), matChrome);
+          zipper.position.set(0, 0.44, 0.166);
+          zipper.rotation.x = -0.05;
           chestNode.add(zipper);
+
+          const zipPull = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.024, 0.006), matChrome);
+          zipPull.position.set(0, 0.345, 0.163);
+          chestNode.add(zipPull);
         }
       }
 
@@ -4467,8 +4482,8 @@
       headGroup.position.set(0, 0.62, 0.01);
       upperBody.add(headGroup);
 
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.073, 0.115, 14), matSkin);
-      neck.position.set(0, 0.045, -0.008);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.066, 0.088, 14), matSkin);
+      neck.position.set(0, 0.032, -0.008);
       neck.castShadow = true;
       headGroup.add(neck);
 
@@ -4508,8 +4523,9 @@
       noseBridge.rotation.x = 0.10;
       headGroup.add(noseBridge);
 
-      const lips = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.008, 0.012), matLipSubtle);
-      lips.position.set(0, 0.132, 0.104);
+      const lips = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.010, 0.013), matLipSubtle);
+      lips.position.set(0, 0.130, 0.1045);
+      lips.scale.set(1.0, 1.0, 1.0);
       headGroup.add(lips);
 
       [-1, 1].forEach((side) => {
@@ -4518,14 +4534,14 @@
         ear.position.set(side * 0.106, 0.17, -0.005);
         headGroup.add(ear);
 
-        const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 12, 10), matEyeWhite);
-        eyeW.scale.set(1.18, 0.74, 0.52);
-        eyeW.position.set(side * 0.042, 0.182, 0.1045);
+        const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.0158, 12, 10), matEyeWhite);
+        eyeW.scale.set(1.20, 0.80, 0.55);
+        eyeW.position.set(side * 0.042, 0.1825, 0.1045);
         headGroup.add(eyeW);
 
-        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 8), matEyeIris);
+        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.0102, 10, 8), matEyeIris);
         iris.scale.set(1.0, 1.0, 0.5);
-        iris.position.set(side * 0.042, 0.182, 0.1095);
+        iris.position.set(side * 0.042, 0.1825, 0.1095);
         headGroup.add(iris);
 
         // Upper eyelid cuts the white into an almond instead of a staring oval.
@@ -4643,7 +4659,7 @@
         // Crown cap only (stops at the hairline) — the old 0.62π dome reached
         // below the eyes and read as a black mask across the face.
         const hairCap = new THREE.Mesh(
-          new THREE.SphereGeometry(0.128, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.42),
+          new THREE.SphereGeometry(0.128, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.36),
           matHair
         );
         hairCap.scale.set(0.92, 1.08, 0.98);
@@ -4662,14 +4678,14 @@
           const bangAngles = [-0.52, -0.26, -0.04, 0.20, 0.46];
           bangAngles.forEach((ang, i) => {
             // Soft capsule strands — cones read as spikes / cat ears from the front.
-            const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.0135, 0.04, 5, 8), matHair);
+            const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.0125, 0.032, 5, 8), matHair);
             lock.scale.set(1.0, 1.0, 0.62);
             lock.rotation.x = -0.10;
             lock.rotation.z = ang * 0.30;
             lock.position.set(
-              Math.sin(ang) * 0.092,
-              0.235 - (i % 2) * 0.005,
-              Math.cos(ang) * 0.094 + 0.012
+              Math.sin(ang) * 0.090,
+              0.247 - (i % 3) * 0.006,
+              Math.cos(ang) * 0.092 + 0.010
             );
             lock.castShadow = true;
             headGroup.add(lock);
@@ -5036,64 +5052,263 @@
     }
 
     // =========================================================================
-    // THE 4 MAIN PROTAGONISTS (FAITHFUL TO characters.png)
+    // ABANDONED PROTAGONIST FIELD STATIONS & REFUGEE SURVIVORS (LORE-CANON)
+    // In Sector 8, Eidon has NOT met Dr. Lira, Kael, Nara, or Reza yet.
+    // They are currently in subsequent city sectors. In Sector 8, their
+    // abandoned field posts, research logs, and tactical gear remain.
     // =========================================================================
 
-    // 02: DR. LIRA (25 YEARS OLD - THE DOCTOR)
+    // 01. ABANDONED MEDICAL TENT & AUDIO LOG — DR. LIRA (x: 9.2, z: -20.5)
+    (function createAbandonedLiraPost() {
+      const g = new THREE.Group();
+      g.position.set(9.2, getSurfaceElevationAt(9.2, -20.5), -20.5);
+      g.rotation.y = -1.1;
+
+      // Medical field tent frame
+      const tentMat = new THREE.MeshStandardMaterial({ color: 0x2d3748, roughness: 0.9, metalness: 0.1 });
+      const tent = new THREE.Mesh(new THREE.ConeGeometry(2.4, 2.2, 4), tentMat);
+      tent.position.y = 1.1;
+      tent.rotation.y = Math.PI / 4;
+      tent.castShadow = true;
+      tent.receiveShadow = true;
+      g.add(tent);
+
+      // Medical crate with glowing CRT log terminal
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.7), matDarkMetal);
+      crate.position.set(0.6, 0.35, 0.4);
+      crate.castShadow = true;
+      g.add(crate);
+
+      // Oscilloscope monitor with glowing green screen
+      const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.35), matDarkMetal);
+      monitor.position.set(0.6, 0.88, 0.4);
+      g.add(monitor);
+
+      const matGreenCRT = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.24), matGreenCRT);
+      screen.position.set(0.6, 0.88, 0.58);
+      g.add(screen);
+
+      // IV Drip Pole & Cot
+      const ivPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 6), matDarkMetal);
+      ivPole.position.set(-0.7, 0.9, 0.2);
+      g.add(ivPole);
+
+      const cot = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.3, 0.8), matRustMetal);
+      cot.position.set(-0.3, 0.15, -0.6);
+      g.add(cot);
+
+      // Terminal pulse point light
+      const termLight = new THREE.PointLight(0x4ade80, 0.9, 3.5);
+      termLight.position.set(0.6, 1.1, 0.5);
+      g.add(termLight);
+
+      flattenStaticGroup(g);
+      scene.add(g);
+
+      npcs.push({
+        name: 'POS MEDIS DR. LIRA (TERTINGGAL)',
+        role: 'Terminal Log Audio // Evakuasi Darurat',
+        tag: 'LOG MEDIS DARURAT',
+        isTerminal: true,
+        dialogue: `// REKAMAN LOG DARURAT - DR. LIRA //\n"Jika ada yang mendengar transmisi ini... tim medis terpaksa mundur ke koridor Sektor 7 setelah gelombang radiasi Siklus 8 menembus perimeter Selatan. Pasien dengan gejala amnesia akut kami evakuasi ke shelter bawah tanah.\n\nBagi siapa pun yang tersisa di Sektor 8: amnesia ini bukan penyakit biologis biasa. Frekuensi pusat kota sedang menghapus ingatan kita secara paksa. Kumpulkan Memory Shards biru sebelum memorimu musnah seutuhnya."`,
+        pos: new THREE.Vector3(9.2, getSurfaceElevationAt(9.2, -20.5) + 0.8, -20.5),
+        baseZ: -20.5,
+        baseRotY: -1.1,
+        patrolRange: 0,
+        patrolDir: 0,
+        group: g,
+        rig: null
+      });
+    })();
+
+    // 02. ABANDONED TACTICAL CHECKPOINT — KAEL (x: -6.5, z: -7.5)
+    (function createAbandonedKaelPost() {
+      const g = new THREE.Group();
+      g.position.set(-6.5, getSurfaceElevationAt(-6.5, -7.5), -7.5);
+      g.rotation.y = 0.7;
+
+      // Sandbag barrier semicircle
+      for (let i = -2; i <= 2; i++) {
+        const bag = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.28, 0.35), matBrutalist);
+        bag.position.set(i * 0.45, 0.14, -Math.abs(i) * 0.15);
+        bag.rotation.y = i * 0.1;
+        bag.castShadow = true;
+        g.add(bag);
+        const bag2 = bag.clone();
+        bag2.position.y = 0.38;
+        g.add(bag2);
+      }
+
+      // Tactical command desk with tactical map & spent casings
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.75, 0.65), matDarkMetal);
+      desk.position.set(0, 0.38, -0.6);
+      g.add(desk);
+
+      // Holographic tactical projector beacon
+      const holoProj = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.15, 8), matRustMetal);
+      holoProj.position.set(0, 0.82, -0.6);
+      g.add(holoProj);
+
+      const matHoloCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.65 });
+      const holoBeacon = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.6, 6), matHoloCyan);
+      holoBeacon.position.set(0, 1.15, -0.6);
+      g.add(holoBeacon);
+
+      const kaelLight = new THREE.PointLight(0x38bdf8, 0.8, 3.2);
+      kaelLight.position.set(0, 1.2, -0.6);
+      g.add(kaelLight);
+
+      flattenStaticGroup(g);
+      scene.add(g);
+
+      npcs.push({
+        name: 'POS TAKTIS KAEL (TERTINGGAL)',
+        role: 'Papan Komando Pejuang // Catatan Taktis',
+        tag: 'LOG OPERASI MILITER',
+        isTerminal: true,
+        dialogue: `// DOKUMEN LAPANGAN TERCECER - KAEL //\n"Struktur jembatan layang Sektor 8 tidak patah karena gempa bumi biasa. Bekas lelehan baja di pilar beton adalah luka tembak energi orbital dari perang Siklus ke-7.\n\nRegu pejuang kami telah bergerak menerobos barikade utara untuk memburu sumber sinyal KAMI di distrik selanjutnya. Eidon, jika kau membaca ini: bawa sentermu (Tombol F) dan jangan pernah lengah di jalanan gelap."`,
+        pos: new THREE.Vector3(-6.5, getSurfaceElevationAt(-6.5, -7.5) + 0.8, -7.5),
+        baseZ: -7.5,
+        baseRotY: 0.7,
+        patrolRange: 0,
+        patrolDir: 0,
+        group: g,
+        rig: null
+      });
+    })();
+
+    // 03. ABANDONED SEISMIC SENSORY STATION — NARA (x: -5.2, z: 6.5)
+    (function createAbandonedNaraPost() {
+      const g = new THREE.Group();
+      g.position.set(-5.2, getSurfaceElevationAt(-5.2, 6.5), 6.5);
+      g.rotation.y = 1.2;
+
+      // Heavy sensory tripod with parabolic sensor dish
+      const legMat = matDarkMetal;
+      for (let i = 0; i < 3; i++) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.4, 6), legMat);
+        const ang = (i * Math.PI * 2) / 3;
+        leg.position.set(Math.cos(ang) * 0.35, 0.65, Math.sin(ang) * 0.35);
+        leg.rotation.x = 0.25;
+        leg.rotation.y = ang;
+        g.add(leg);
+      }
+
+      // Sensor hub with antenna mast
+      const hub = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.45), matRustMetal);
+      hub.position.set(0, 1.35, 0);
+      g.add(hub);
+
+      const dish = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.22, 10, 1, true), matBrutalist);
+      dish.position.set(0, 1.7, 0);
+      dish.rotation.x = -Math.PI / 3;
+      g.add(dish);
+
+      // Pulsing cyan sensory beacon
+      const matCyanSensor = new THREE.MeshBasicMaterial({ color: 0x06b6d4 });
+      const sensorLens = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), matCyanSensor);
+      sensorLens.position.set(0, 1.75, 0.1);
+      g.add(sensorLens);
+
+      const naraLight = new THREE.PointLight(0x06b6d4, 0.85, 3.5);
+      naraLight.position.set(0, 1.8, 0.1);
+      g.add(naraLight);
+
+      flattenStaticGroup(g);
+      scene.add(g);
+
+      npcs.push({
+        name: 'STASIUN SENSOR NARA (TERTINGGAL)',
+        role: 'Sensor Resonansi Seismik // Dr. Nara',
+        tag: 'ARSIP PENELITIAN SIKLUS',
+        isTerminal: true,
+        dialogue: `// REKAMAN SPEKTRUM MEMORI - PENELITI NARA //\n"Batu Monolith di alun-alun ini beresonansi pada frekuensi Siklus ke-8. Ia menyimpan gaung jutaan jiwa dari tujuh kehancuran dunia di masa lampau.\n\nKristal Memory Shard di sekitar kota adalah pecahan inti yang terlontar saat realitas mulai meretak. Pulihkan fragmen-fragmen itu sebelum Siklus ini mencapai titik keruntuhan mutlak."`,
+        pos: new THREE.Vector3(-5.2, getSurfaceElevationAt(-5.2, 6.5) + 0.8, 6.5),
+        baseZ: 6.5,
+        baseRotY: 1.2,
+        patrolRange: 0,
+        patrolDir: 0,
+        group: g,
+        rig: null
+      });
+    })();
+
+    // 04. ABANDONED WORKBENCH & FREQUENCY MODULATOR — REZA (x: -8.2, z: 42.0)
+    (function createAbandonedRezaPost() {
+      const g = new THREE.Group();
+      g.position.set(-8.2, getSurfaceElevationAt(-8.2, 42.0), 42.0);
+      g.rotation.y = 0.5;
+
+      // Heavy improvised electrical workbench
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.75), matDarkMetal);
+      bench.position.set(0, 0.4, 0);
+      bench.castShadow = true;
+      g.add(bench);
+
+      // Tube radio transponder & copper coils
+      const radioBox = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.4, 0.38), matRustMetal);
+      radioBox.position.set(-0.25, 0.98, 0);
+      g.add(radioBox);
+
+      // Antenna whip
+      const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 1.6, 6), matDarkMetal);
+      whip.position.set(-0.45, 1.7, 0);
+      whip.rotation.z = -0.12;
+      g.add(whip);
+
+      // Amber status tube bulb
+      const matAmberBulb = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), matAmberBulb);
+      bulb.position.set(-0.15, 1.05, 0.2);
+      g.add(bulb);
+
+      const rezaLight = new THREE.PointLight(0xf59e0b, 0.85, 3.2);
+      rezaLight.position.set(-0.15, 1.15, 0.2);
+      g.add(rezaLight);
+
+      flattenStaticGroup(g);
+      scene.add(g);
+
+      npcs.push({
+        name: 'MEJA KERJA REZA (TERTINGGAL)',
+        role: 'Modulator Frekuensi Sinyal // Bengkel Darurat',
+        tag: 'TRANSMISI FREKUENSI RADIO',
+        isTerminal: true,
+        dialogue: `// TRANSMISI DARURAT TERPUTUS - REZA //\n"Generator tua ini berhasil menangkap pola transmisi ganjil dari balik Gerbang 8. Ada entitas yang menyebut dirinya KAMI yang menyusup ke sirkuit kota setiap 8 menit 17 detik.\n\nAku harus segera bergerak ke sub-stasiun daya di kota sebelah sebelum seluruh grid listrik mati. Jangan mendekati anomali hitam di lorong gelap tanpa persiapan."`,
+        pos: new THREE.Vector3(-8.2, getSurfaceElevationAt(-8.2, 42.0) + 0.8, 42.0),
+        baseZ: 42.0,
+        baseRotY: 0.5,
+        patrolRange: 0,
+        patrolDir: 0,
+        group: g,
+        rig: null
+      });
+    })();
+
+    // 05. REFUGEE SURVIVOR: ELDER MATTHIAS (Huddled near Vance's fire barrel)
     buildDetailedNpc({
-      name: 'DR. LIRA',
-      role: 'Peneliti Medis Utama // Karakter Kunci (25 Thn)',
-      tag: 'PROTAGONIS SIKLUS VIII',
-      dialogue: '"Eidon! Aku baru saja memeriksa sampel darah para penyintas di tenda karantina ini. Amnesia yang melanda Sektor 8 bukanlah penyakit biologis.\n\nMemori mereka seperti sedang dihapus paksa oleh gelombang frekuensi dari pusat kota. Kumpulkan 5 Memory Shards yang berpendar biru di jalanan agar ingatanmu tetap utuh!"',
-      x: 9.2, z: -20.5, rotY: -1.1,
-      archetype: 'lira', isFemale: true, heightScale: 0.96,
-      skinHex: 0xe6bea0, hairHex: 0x14161d, hairStyle: 'ponytail',
-      outerHex: 0xdbe2ea, innerHex: 0x1e293b, pantsHex: 0x171c26,
-      coatLength: 'knee', hasStethoscope: true
+      name: 'MATTHIAS',
+      role: 'Pengungsi Lansia Berselimut',
+      tag: 'PENYINTAS SEKTOR 8',
+      dialogue: '"Guncangan tanah ini makin sering terjadi, Nak. Gedung-gedung pencakar langit di ujung jalan sudah miring dan runtuh... Realitas Siklus ke-8 ini sedang kehilangan fondasinya."',
+      x: -6.2, z: -44.5, rotY: 0.4,
+      archetype: 'vance', heightScale: 0.93,
+      skinHex: 0xb58b68, hairHex: 0xe2e8f0, hasBeard: true,
+      outerHex: 0x334155, innerHex: 0x1e293b, pantsHex: 0x1e293b
     });
 
-    // 03: KAEL (35 YEARS OLD - THE SOLDIER)
+    // 06. REFUGEE SURVIVOR: TESSA (Cautious young scout)
     buildDetailedNpc({
-      name: 'KAEL',
-      role: 'Mantan Prajurit Elit // Petarung (35 Thn)',
-      tag: 'PROTAGONIS SIKLUS VIII',
-      dialogue: '"Lihat jembatan layang yang patah di atas kita ini, Eidon. Dewan bilang struktur ini rusak karena gempa bumi biasa.\n\nBohong. Bekas lelehan baja di tiang itu adalah luka tembak senjata orbital dari perang Siklus ke-7."',
-      x: -6.5, z: -7.5, rotY: 0.7,
-      archetype: 'kael', isFemale: false, heightScale: 1.06,
-      skinHex: 0xd1a17e, hairHex: 0x181512, hairStyle: 'tousled',
-      outerHex: 0x2a3028, innerHex: 0x1c211b, pantsHex: 0x222620,
-      coatLength: 'hip', hasTacticalVest: true, hasBeard: true
+      name: 'TESSA',
+      role: 'Pengintai Remaja Sektor 8',
+      tag: 'PENYINTAS SEKTOR 8',
+      dialogue: '"Aku melihat bayangan hitam berdenyut di lorong barat... Makhluk itu bukan manusia, Eidon. Tatapannya membuat kepalaku pusing seperti memoriku ditarik paksa. Berhati-hatilah!"',
+      x: -8.8, z: -41.2, rotY: 1.5,
+      archetype: 'elena', isFemale: true, heightScale: 0.92,
+      hairStyle: 'ponytail', hairHex: 0x18181b,
+      outerHex: 0x475569, innerHex: 0x0f172a, pantsHex: 0x1e293b
     });
-
-    // 04: NARA (33 YEARS OLD - THE SCIENTIST)
-    buildDetailedNpc({
-      name: 'NARA',
-      role: 'Ilmuwan & Penjaga Arsip Memori (33 Thn)',
-      tag: 'PROTAGONIS SIKLUS VIII',
-      dialogue: '"Coba dekatkan telingamu ke batu Monolith ini, Eidon... Kamu mendengarnya juga, kan? Suara jutaan orang dari tujuh dunia yang pernah hancur.\n\nAda satu Memory Shard di dekat pelataran Monolith ini. Dekati kristalnya untuk memulihkan rekaman ingatanmu."',
-      x: -5.2, z: 6.5, rotY: 1.2,
-      archetype: 'nara', isFemale: true, heightScale: 0.97,
-      skinHex: 0xe2b898, hairHex: 0x161412, hairStyle: 'bun',
-      outerHex: 0xcfd6df, innerHex: 0x283242, pantsHex: 0x1c2533,
-      coatLength: 'knee', hasGlasses: true
-    });
-
-    // 05: REZA (45 YEARS OLD - THE STRANGER)
-    buildDetailedNpc({
-      name: 'REZA',
-      role: 'Pengembara Misterius & Teknisi (45 Thn)',
-      tag: 'PROTAGONIS SIKLUS VIII',
-      dialogue: '"Generator tua ini baru saja menangkap transmisi aneh dari balik Gerbang 8! Seseorang—atau sesuatu yang menamakan dirinya KAMI—mengirimkan kode berulang setiap 8 menit 17 detik."',
-      x: -8.2, z: 42.0, rotY: 0.5,
-      archetype: 'reza', isFemale: false, heightScale: 1.04,
-      skinHex: 0xc99774, hairHex: 0x1c1815, hairStyle: 'wavy_beard',
-      outerHex: 0x3b3126, innerHex: 0x211d1a, pantsHex: 0x1b1917,
-      coatLength: 'long', hasBeard: true
-    });
-
-    // =========================================================================
-    // DISTINCT NON-PROTAGONIST SECTOR 8 NPCS (TOTALLY DIFFERENT VISUAL ARCHITECTURES)
-    // =========================================================================
 
     // VANCE: Elderly Survivor with Winter Beanie, Knitted Scarf & Warm Tin Cup
     buildDetailedNpc({
@@ -5112,7 +5327,7 @@
       name: 'NURSE MAYA',
       role: 'Asisten Medis Lapangan',
       tag: 'TIM DARURAT MEDIS',
-      dialogue: '"Dr. Lira sudah menunggumu di dekat pos tenda medis tepat di belakangku, Eidon. Persediaan serum stabilisator memori kami tinggal tersisa tiga ampul lagi."',
+      dialogue: '"Eidon! Dr. Lira dan tim medis utama sudah dievakuasi darurat ke perbatasan Sektor 7 karena guncangan Siklus 8 semakin parah. Aku tetap di sini merawat warga sipil yang terluka. Dengarkan rekaman suara yang ditinggalkan Dr. Lira di tenda medis tepat di belakangku!"',
       x: 8.4, z: -24.5, rotY: -0.8,
       archetype: 'maya', isFemale: true, heightScale: 0.94,
       hairStyle: 'bob', hairHex: 0x1c1917,
@@ -5196,6 +5411,468 @@
     createMesh(new THREE.BoxGeometry(34, 12, 3.5), matBrutalist, -25, 6, 92, true, true);
     createMesh(new THREE.BoxGeometry(34, 12, 3.5), matBrutalist, 25, 6, 92, true, true);
     createMesh(new THREE.BoxGeometry(14, 10, 1.2), matRustMetal, 0, 5, 92, true, true);
+
+    // =========================================================================
+    // 8B. POST-APOCALYPTIC ANIMALS (CROWS, STRAY DOG, SEWER RATS)
+    // =========================================================================
+    const animalsList = [];
+
+    // --- SCAVENGER CROWS (GAGAK SEKTOR 8) ---
+    const matCrowBody = new THREE.MeshStandardMaterial({ color: 0x0a0c10, roughness: 0.85, metalness: 0.1 });
+    const matCrowBeak = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 });
+    const matCrowEye = new THREE.MeshBasicMaterial({ color: 0xf59e0b }); // Amber glowing eye
+
+    function createScavengerCrow(x, y, z, rotY = 0) {
+      const crowGroup = new THREE.Group();
+      crowGroup.position.set(x, y, z);
+      crowGroup.rotation.y = rotY;
+
+      // Torso
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 5), matCrowBody);
+      body.rotation.x = Math.PI / 2.8;
+      body.castShadow = true;
+      crowGroup.add(body);
+
+      // Head & sharp beak
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), matCrowBody);
+      head.position.set(0, 0.11, 0.12);
+      crowGroup.add(head);
+
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.09, 4), matCrowBeak);
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, 0.1, 0.2);
+      crowGroup.add(beak);
+
+      // Amber eyes
+      [-0.045, 0.045].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.012, 4, 4), matCrowEye);
+        eye.position.set(ex, 0.12, 0.15);
+        crowGroup.add(eye);
+      });
+
+      // Wings (Left & Right for flutter animation)
+      const wingGeo = new THREE.BoxGeometry(0.02, 0.12, 0.22);
+      const wingL = new THREE.Mesh(wingGeo, matCrowBody);
+      wingL.position.set(-0.08, 0.04, -0.02);
+      crowGroup.add(wingL);
+
+      const wingR = new THREE.Mesh(wingGeo, matCrowBody);
+      wingR.position.set(0.08, 0.04, -0.02);
+      crowGroup.add(wingR);
+
+      // Tail
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.015, 0.15), matCrowBody);
+      tail.position.set(0, -0.02, -0.18);
+      tail.rotation.x = -0.2;
+      crowGroup.add(tail);
+
+      // Legs / Claws
+      [-0.04, 0.04].forEach(lx => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 4), matCrowBeak);
+        leg.position.set(lx, -0.08, 0);
+        crowGroup.add(leg);
+      });
+
+      scene.add(crowGroup);
+
+      const crowObj = {
+        group: crowGroup,
+        head,
+        wingL,
+        wingR,
+        baseRotY: rotY,
+        flutterTimer: Math.random() * 8,
+        lookTimer: Math.random() * 4,
+        update: (delta, time) => {
+          // Subtle natural bird movements: head darting & wing twitching
+          crowObj.lookTimer -= delta;
+          if (crowObj.lookTimer <= 0) {
+            crowObj.head.rotation.y = (Math.random() - 0.5) * 1.2;
+            crowObj.head.rotation.x = (Math.random() - 0.5) * 0.4;
+            crowObj.lookTimer = 1.5 + Math.random() * 3.5;
+          }
+          // Wing flutter burst
+          crowObj.flutterTimer -= delta;
+          if (crowObj.flutterTimer <= 0) {
+            const flutterPhase = Math.sin(time * 28);
+            wingL.rotation.z = flutterPhase * 0.45;
+            wingR.rotation.z = -flutterPhase * 0.45;
+            if (crowObj.flutterTimer < -0.45) {
+              wingL.rotation.z = 0;
+              wingR.rotation.z = 0;
+              crowObj.flutterTimer = 4.0 + Math.random() * 7.0;
+            }
+          }
+        }
+      };
+      animalsList.push(crowObj);
+      return crowObj;
+    }
+
+    // Spawn 6 scavenger crows at evocative perches across the ruined city
+    createScavengerCrow(-8.5, 5.4, -34, 0.8);   // On streetlight arm
+    createScavengerCrow(-3.8, 7.3, -7.0, 1.4);  // On fractured overpass girder
+    createScavengerCrow(4.8, 1.48, -14.2, -0.5); // On roof of rusted taxi
+    createScavengerCrow(-1.6, 3.42, 54.0, 2.2); // On yellow abandoned bus roof
+    createScavengerCrow(8.5, 5.4, 26, -1.8);    // On east streetlight arm
+    createScavengerCrow(-27.8, 1.5, 32.2, 0.3); // In maintenance alley dumpster
+
+    // --- STRAY SURVIVAL DOG (ANJING LIAR SEKTOR 8) ---
+    (function createStrayDog() {
+      const dogGroup = new THREE.Group();
+      dogGroup.position.set(-5.6, getSurfaceElevationAt(-5.6, -42.0), -42.0);
+      dogGroup.rotation.y = 1.3;
+
+      const matDogFur = new THREE.MeshStandardMaterial({ color: 0x3d312a, roughness: 0.9, metalness: 0.05 });
+      const matDogCollar = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.7 });
+
+      // Torso (lying/curled near fire barrel)
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.65), matDogFur);
+      torso.position.y = 0.18;
+      torso.castShadow = true;
+      dogGroup.add(torso);
+
+      // Scruffy neck & head
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 0.28), matDogFur);
+      neck.position.set(0, 0.32, 0.3);
+      neck.rotation.x = -0.3;
+      dogGroup.add(neck);
+
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.29), matDogCollar);
+      collar.position.set(0, 0.28, 0.29);
+      dogGroup.add(collar);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.26), matDogFur);
+      head.position.set(0, 0.42, 0.44);
+      dogGroup.add(head);
+
+      // Snout & black nose
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.2), matDogFur);
+      snout.position.set(0, 0.38, 0.62);
+      dogGroup.add(snout);
+
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.06), matDarkMetal);
+      nose.position.set(0, 0.42, 0.73);
+      dogGroup.add(nose);
+
+      // Pointed ears
+      [-0.09, 0.09].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.12, 4), matDogFur);
+        ear.position.set(ex, 0.54, 0.4);
+        ear.rotation.z = ex > 0 ? -0.2 : 0.2;
+        dogGroup.add(ear);
+      });
+
+      // Paws tucked
+      const paws = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.25), matDogFur);
+      paws.position.set(0, 0.05, 0.48);
+      dogGroup.add(paws);
+
+      // Tail
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.35, 5), matDogFur);
+      tail.position.set(0, 0.15, -0.42);
+      tail.rotation.x = -0.6;
+      dogGroup.add(tail);
+
+      scene.add(dogGroup);
+
+      animalsList.push({
+        group: dogGroup,
+        torso,
+        tail,
+        update: (delta, time) => {
+          // Gentle rhythmic chest breathing animation
+          const breath = 1.0 + Math.sin(time * 2.2) * 0.035;
+          torso.scale.set(breath, breath, 1.0);
+          // Tail twitch
+          tail.rotation.z = Math.sin(time * 3.5) * 0.15;
+        }
+      });
+    })();
+
+    // --- SEWER RATS (TIKUS GOT SEKTOR 8) ---
+    (function createSewerRats() {
+      const matRat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.95 });
+      [-7.2, 7.2].forEach((rx, idx) => {
+        const ratGroup = new THREE.Group();
+        ratGroup.position.set(rx, 0.04, -18.0 + idx * 32.0);
+
+        const rBody = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.055, 0.16), matRat);
+        rBody.position.y = 0.03;
+        ratGroup.add(rBody);
+
+        const rHead = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 4), matRat);
+        rHead.rotation.x = Math.PI / 2;
+        rHead.position.set(0, 0.035, 0.11);
+        ratGroup.add(rHead);
+
+        const rTail = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.012, 0.18, 4), matRustMetal);
+        rTail.position.set(0, 0.02, -0.15);
+        rTail.rotation.x = -0.3;
+        ratGroup.add(rTail);
+
+        scene.add(ratGroup);
+
+        animalsList.push({
+          group: ratGroup,
+          baseZ: ratGroup.position.z,
+          update: (delta, time) => {
+            // Rapid scurrying jitter along the curb
+            ratGroup.position.z = ratGroup.position.z + Math.sin(time * 8.0 + idx) * 0.008;
+            rTail.rotation.y = Math.sin(time * 16.0) * 0.4;
+          }
+        });
+      });
+    })();
+
+    // =========================================================================
+    // 8C. WIDER RUINED CITY & COLLAPSING ARCHITECTURE (TILTED SKYSCRAPERS & RUBBLE FANS)
+    // =========================================================================
+    const collapsingTowers = [];
+
+    // Helper: Build dramatic leaning/collapsing skyscraper with sheared floors,
+    // hanging rebar, shattered facades, and spilled concrete rubble fans
+    function buildCollapsingTower({ x, z, w, d, h, tiltX = 0, tiltZ = 0, rubbleSpread = 14 }) {
+      const towerGroup = new THREE.Group();
+      towerGroup.position.set(x, 0, z);
+      towerGroup.rotation.x = tiltX;
+      towerGroup.rotation.z = tiltZ;
+
+      // Main structural sheared tower
+      const core = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matBrutalist);
+      core.position.y = h / 2;
+      core.castShadow = true;
+      core.receiveShadow = true;
+      towerGroup.add(core);
+
+      // Sheared / broken upper floors jutting out at jagged angles
+      const shearedRoof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.85, h * 0.35, d * 0.85), matRustMetal);
+      shearedRoof.position.set(w * 0.08, h + (h * 0.12), -d * 0.05);
+      shearedRoof.rotation.z = 0.15;
+      shearedRoof.rotation.y = 0.2;
+      shearedRoof.castShadow = true;
+      towerGroup.add(shearedRoof);
+
+      // Hanging steel rebar rods dangling from fractured slabs
+      const matRebar = new THREE.MeshStandardMaterial({ color: 0x573e34, roughness: 0.95, metalness: 0.6 });
+      for (let r = 0; r < 8; r++) {
+        const rebarLen = 3.5 + Math.random() * 4.5;
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, rebarLen, 5), matRebar);
+        const rx = (Math.random() - 0.5) * w * 0.7;
+        const rz = (Math.random() - 0.5) * d * 0.7;
+        rod.position.set(rx, h - Math.random() * 3, rz);
+        rod.rotation.x = (Math.random() - 0.5) * 0.6;
+        rod.rotation.z = (Math.random() - 0.5) * 0.6;
+        towerGroup.add(rod);
+      }
+
+      // Shattered curtain wall balconies & girders
+      for (let fl = 8; fl < h - 6; fl += 6) {
+        const girder = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 0.6, 0.8), matDarkMetal);
+        girder.position.set(0, fl, d / 2 + 0.3);
+        towerGroup.add(girder);
+      }
+
+      // Spilled concrete rubble pile fan around the base (flattened into the group)
+      const matRubble = matBrutalist;
+      for (let b = 0; b < 14; b++) {
+        const rSize = 1.2 + Math.random() * 2.6;
+        const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(rSize, 0), matRubble);
+        const ang = Math.random() * Math.PI * 2;
+        const dist = (w / 2) + Math.random() * rubbleSpread;
+        chunk.position.set(Math.cos(ang) * dist, rSize * 0.45, Math.sin(ang) * dist);
+        chunk.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        chunk.castShadow = true;
+        chunk.receiveShadow = true;
+        towerGroup.add(chunk);
+      }
+
+      // Baked via flattenStaticGroup to preserve 60 FPS (Zero draw-call bloat!)
+      flattenStaticGroup(towerGroup);
+      scene.add(towerGroup);
+
+      collapsingTowers.push({
+        group: towerGroup,
+        topPos: new THREE.Vector3(x, h, z)
+      });
+      return towerGroup;
+    }
+
+    // Spawn 5 catastrophic collapsing/leaning skyscrapers in the expanded city perimeter:
+    // 1. Northwest Collapse Tower (Leaning toward the boulevard with exposed rebar)
+    buildCollapsingTower({ x: -38, z: -72, w: 22, d: 24, h: 48, tiltZ: 0.14, tiltX: -0.06 });
+
+    // 2. Northeast Fractured Spire (Split down the middle with seismic displacement)
+    buildCollapsingTower({ x: 38, z: -70, w: 20, d: 22, h: 44, tiltZ: -0.12, tiltX: 0.05 });
+
+    // 3. West Industrial Megatower (Sheared diagonally with massive spilled rubble fan)
+    buildCollapsingTower({ x: -62, z: -10, w: 26, d: 26, h: 56, tiltZ: 0.16, rubbleSpread: 18 });
+
+    // 4. East Overpass Colossus (Crushed upper floors tilted toward the highway)
+    buildCollapsingTower({ x: 58, z: 24, w: 24, d: 24, h: 50, tiltZ: -0.15, tiltX: -0.07, rubbleSpread: 16 });
+
+    // 5. North Gate Bastion Collapse (Tilted forward across the northern boundary wall)
+    buildCollapsingTower({ x: -44, z: 88, w: 22, d: 22, h: 40, tiltX: -0.16, tiltZ: 0.08 });
+
+    // FRACTURED ROAD FISSURES WITH PULSING KAMI RED UNDERGLOW
+    (function createGroundFissures() {
+      const fissureGroup = new THREE.Group();
+      const matFissureGlow = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.75 });
+
+      [
+        { x: -3.5, z: -32, len: 14, rot: 0.2 },
+        { x: 4.2, z: 18, len: 16, rot: -0.25 },
+        { x: -5.0, z: 62, len: 18, rot: 0.15 }
+      ].forEach(f => {
+        // Deep trench slab
+        const crack = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, f.len), matDarkMetal);
+        crack.position.set(f.x, 0.015, f.z);
+        crack.rotation.y = f.rot;
+        fissureGroup.add(crack);
+
+        // Glowing red underflow
+        const glow = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.02, f.len * 0.9), matFissureGlow);
+        glow.position.set(f.x, 0.025, f.z);
+        glow.rotation.y = f.rot;
+        fissureGroup.add(glow);
+      });
+
+      flattenStaticGroup(fissureGroup);
+      scene.add(fissureGroup);
+    })();
+
+    // =========================================================================
+    // 8D. DYNAMIC WORLD COLLAPSE SYSTEM (SEISMIC TREMORS, DUST CASCADES & BROWNOUTS)
+    // =========================================================================
+
+    // Sound synthesis for deep tectonic tremor
+    function playSeismicTremorSound() {
+      if (!audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 2.5, audioCtx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < noiseBuffer.length; i++) {
+          output[i] = (Math.random() * 2 - 1) * 0.45;
+        }
+        const whiteNoise = audioCtx.createBufferSource();
+        whiteNoise.buffer = noiseBuffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(120, audioCtx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(45, audioCtx.currentTime + 2.2);
+
+        const gainNode = audioCtx.createGain();
+        gainNode.gain.setValueAtTime(0.01, audioCtx.currentTime);
+        gainNode.gain.linearRampToValueAtTime(0.35, audioCtx.currentTime + 0.4);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 2.4);
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(55, audioCtx.currentTime);
+        osc.frequency.linearRampToValueAtTime(32, audioCtx.currentTime + 2.2);
+
+        osc.connect(filter);
+        whiteNoise.connect(filter);
+        filter.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        osc.start();
+        whiteNoise.start();
+        osc.stop(audioCtx.currentTime + 2.5);
+        whiteNoise.stop(audioCtx.currentTime + 2.5);
+      } catch (e) {}
+    }
+
+    // Dynamic Dust Particles cascading from collapsing buildings
+    const dustParticleCount = 180;
+    const dustGeo = new THREE.BufferGeometry();
+    const dustPositions = new Float32Array(dustParticleCount * 3);
+    const dustVelocities = new Float32Array(dustParticleCount);
+
+    for (let i = 0; i < dustParticleCount; i++) {
+      const tower = collapsingTowers[i % collapsingTowers.length];
+      const tx = tower ? tower.topPos.x : 0;
+      const tz = tower ? tower.topPos.z : 0;
+      dustPositions[i * 3] = tx + (Math.random() - 0.5) * 16;
+      dustPositions[i * 3 + 1] = 6 + Math.random() * 32;
+      dustPositions[i * 3 + 2] = tz + (Math.random() - 0.5) * 16;
+      dustVelocities[i] = 1.2 + Math.random() * 2.8;
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+
+    const matDust = new THREE.PointsMaterial({
+      color: 0x94a3b8,
+      size: 0.35,
+      transparent: true,
+      opacity: 0.55
+    });
+    const dustPoints = new THREE.Points(dustGeo, matDust);
+    scene.add(dustPoints);
+
+    // World collapse state tracker
+    let worldTremorTimer = 18.0; // Initial tremor after 18 seconds
+    let isTremorActive = false;
+    let tremorDuration = 0;
+
+    function triggerWorldTremor() {
+      isTremorActive = true;
+      tremorDuration = 2.4;
+      cameraShake = Math.max(cameraShake, 0.32);
+      playSeismicTremorSound();
+
+      // Tactical toast notification
+      const toast = document.getElementById('shard-toast');
+      if (toast) {
+        toast.innerText = "[ PERINGATAN: ANOMALI SEISMIK // STRUKTUR SIKLUS VIII TIDAK STABIL ]";
+        toast.style.borderColor = "#ef4444";
+        toast.style.color = "#fca5a5";
+        toast.classList.add('show');
+        setTimeout(() => {
+          toast.classList.remove('show');
+          toast.style.borderColor = "";
+          toast.style.color = "";
+        }, 4200);
+      }
+    }
+
+    function updateWorldCollapse(delta, time) {
+      // Tremor cadence every 48 seconds
+      worldTremorTimer -= delta;
+      if (worldTremorTimer <= 0) {
+        triggerWorldTremor();
+        worldTremorTimer = 44.0 + Math.random() * 12.0;
+      }
+
+      if (isTremorActive) {
+        tremorDuration -= delta;
+        if (tremorDuration <= 0) isTremorActive = false;
+
+        // Streetlight and storefront brownout flicker during tremors
+        if (Math.random() > 0.4) {
+          hazardLights.forEach(hl => { hl.intensity = Math.random() * 2.5; });
+        }
+      }
+
+      // Animate falling dust/mortar particles from leaning buildings
+      const pos = dustGeo.attributes.position.array;
+      for (let i = 0; i < dustParticleCount; i++) {
+        pos[i * 3 + 1] -= dustVelocities[i] * delta * (isTremorActive ? 2.5 : 1.0);
+        pos[i * 3] += Math.sin(time * 2.0 + i) * 0.015;
+        if (pos[i * 3 + 1] < 0.2) {
+          const tower = collapsingTowers[i % collapsingTowers.length];
+          const tx = tower ? tower.topPos.x : 0;
+          const tz = tower ? tower.topPos.z : 0;
+          pos[i * 3] = tx + (Math.random() - 0.5) * 16;
+          pos[i * 3 + 1] = 24 + Math.random() * 18;
+          pos[i * 3 + 2] = tz + (Math.random() - 0.5) * 16;
+        }
+      }
+      dustGeo.attributes.position.needsUpdate = true;
+
+      // Update animals
+      animalsList.forEach(a => { if (typeof a.update === 'function') a.update(delta, time); });
+    }
 
     // =========================================================================
     // 9. EIDON — TRUE 17-YEAR-OLD HUMAN PROTAGONIST (FAITHFUL TO characters.png)
@@ -5295,8 +5972,9 @@
     // Camera-mounted soft fill. The third-person camera looks at Eidon's BACK, so
     // the old player-mounted front light was invisible. Hanging a short-range fill
     // off the camera keeps the human silhouette, jacket folds and hair readable on
-    // dark streets while leaving the environment moody.
-    const heroFillLight = new THREE.PointLight(0xcfe4ff, 6.0, 7.0, 2.0);
+    // dark streets while leaving the environment moody. Kept low: at 6.0 the close
+    // range blew the jacket and face out to flat white.
+    const heroFillLight = new THREE.PointLight(0xcfe4ff, 2.2, 6.0, 2.0);
     heroFillLight.position.set(0.55, -0.30, -0.35);
     heroFillLight.castShadow = false;
     camera.add(heroFillLight);
@@ -5375,6 +6053,7 @@
     let anomalyFlashTimer = 0;
     const anomalyAlertEl = document.getElementById('anomaly-alert');
     const anomalyFlashEl = document.getElementById('anomaly-flash');
+    const zoneIndicatorEl = document.getElementById('zone-display');
 
     function updateKamiAnomaly(delta, time) {
       const a = kamiAnomaly;
@@ -5527,7 +6206,11 @@
       a.core.rotation.y = time * 1.6;
       a.core.scale.setScalar(1 + Math.sin(time * 4) * 0.12);
 
-      anomalyAlertEl.classList.toggle('active', a.mode !== 'patrol');
+      const anomalyActive = a.mode !== 'patrol';
+      anomalyAlertEl.classList.toggle('active', anomalyActive);
+      // The district badge wraps to several lines on narrow viewports and would
+      // sit behind the alert ribbon, so fade it out while the alert is up.
+      zoneIndicatorEl.style.opacity = anomalyActive ? '0' : '';
       if (anomalyFlashTimer > 0) {
         anomalyFlashTimer -= delta;
         anomalyFlashEl.classList.add('active');
@@ -5537,6 +6220,8 @@
     }
 
     // Dynamic Flashlight + Volumetric Beam (0ms Instant Toggle via Intensity, Zero Shader Recompile Lag!)
+    // Physical light units after the legacy x22 shim: this is the "on" value.
+    const FLASHLIGHT_INTENSITY = 55;
     const flashlight = new THREE.SpotLight(0xe0f2fe, 0, 42, Math.PI / 5, 0.45, 1.2);
     flashlight.position.set(0, 1.32, 0.25);
     flashlight.castShadow = false; // Eliminates heavy spot-shadow recompile freeze on laptop GPU
@@ -5672,7 +6357,7 @@
       if (k === 'f' || e.code === 'KeyF') {
         isFlashlightOn = !isFlashlightOn;
         // Instant 0ms toggle via intensity: avoids WebGL shader recompilation completely!
-        flashlight.intensity = isFlashlightOn ? 5.2 : 0;
+        flashlight.intensity = isFlashlightOn ? FLASHLIGHT_INTENSITY : 0;
         flashBeamMesh.visible = isFlashlightOn;
         playClickSound();
       }
@@ -6286,7 +6971,7 @@
             role: npcs[i].role,
             tag: npcs[i].tag,
             dialogue: npcs[i].dialogue,
-            prompt: `Bicara dengan ${npcs[i].name} [E]`
+            prompt: npcs[i].isTerminal ? `Periksa ${npcs[i].name} [E]` : `Bicara dengan ${npcs[i].name} [E]`
           };
         }
       }
@@ -6337,13 +7022,14 @@
       if (o.isPointLight) o.intensity *= 22;
       else if (o.isSpotLight) o.intensity *= 22;
     });
-    flashlight.intensity = 55;
+    flashlight.intensity = 0; // starts off; [F] raises it to FLASHLIGHT_INTENSITY
     alleyLight.intensity = 70;
-    heroFillLight.intensity = 6.0;
+    heroFillLight.intensity = 2.2;
 
     // Adaptive resolution safeguard: if the GPU cannot hold ~60 FPS, step the
     // render scale down a notch at a time (never below 1.0) so gameplay stays fluid.
     let adaptivePixelRatio = Math.min(window.devicePixelRatio, 1.25);
+    const targetPixelRatio = adaptivePixelRatio;
     let perfWindowTime = 0;
     let perfWindowFrames = 0;
     let perfCooldown = 3.0;
@@ -6368,6 +7054,13 @@
         renderer.setPixelRatio(adaptivePixelRatio);
         composer.setSize(window.innerWidth, window.innerHeight);
         perfCooldown = 3.0;
+      } else if (avgFps > 57.5 && adaptivePixelRatio < targetPixelRatio) {
+        // Headroom recovered (tab re-focused, GPU idle): climb back to full
+        // resolution slowly so quality is not permanently degraded.
+        adaptivePixelRatio = Math.min(targetPixelRatio, adaptivePixelRatio + 0.125);
+        renderer.setPixelRatio(adaptivePixelRatio);
+        composer.setSize(window.innerWidth, window.innerHeight);
+        perfCooldown = 6.0;
       }
     }
 
@@ -6376,6 +7069,13 @@
       const delta = Math.min(clock.getDelta(), 0.1);
       const time = clock.getElapsedTime();
       updateAdaptiveQuality(delta);
+
+      // Slide the sun's shadow frustum with Eidon. Direction stays identical
+      // (light and target move together), only the shadowed area is reduced,
+      // which roughly halves the shadow-pass draw calls.
+      sunLight.position.set(playerGroup.position.x - 58, 58, playerGroup.position.z + 78);
+      sunLight.target.position.set(playerGroup.position.x, 0, playerGroup.position.z);
+      sunLight.target.updateMatrixWorld();
 
       alleyLight.intensity = 1.4 + Math.sin(time * 24) * 0.6 + (Math.random() - 0.5) * 0.3;
       flameLights.forEach(fl => {
@@ -6440,9 +7140,20 @@
         window.__SHADERS_COMPILED = true;
       }
 
-      // Animate all 10 Human NPCs (Walking Patrols, Idle Breathing & Head-Tracking toward Eidon)
+      // Animate NPCs and interactables (with distance culling)
       npcs.forEach((npc, idx) => {
+        // Distance culling: only render entities within 60 m of Eidon
+        const npcDx = playerGroup.position.x - npc.pos.x;
+        const npcDz = playerGroup.position.z - npc.pos.z;
+        const npcInRange = (npcDx * npcDx + npcDz * npcDz) < 3600;
+        if (npc.group.visible !== npcInRange) npc.group.visible = npcInRange;
+        if (!npcInRange && !isDialogOpen) return;
+
         const rig = npc.rig;
+        if (!rig) return; // Skip non-human lore terminals / stations
+
+
+
         if (npc.patrolRange > 0 && !isDialogOpen) {
           npc.group.position.z += npc.patrolDir * 1.65 * delta;
           npc.pos.z = npc.group.position.z;
@@ -6490,6 +7201,7 @@
         }
       });
       updateKamiAnomaly(delta, time);
+      updateWorldCollapse(delta, time);
       updatePlayer(delta);
       if (eidonMixer) eidonMixer.update(delta);
       gradePass.uniforms.time.value = time;
