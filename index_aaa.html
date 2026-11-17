@@ -260,6 +260,19 @@
       box-shadow: 0 0 25px rgba(249, 115, 22, 0.35);
     }
 
+    #hud-overlay { transition: opacity 0.22s ease; }
+    #hud-overlay.hud-dimmed { opacity: 0; pointer-events: none; }
+
+    .terminal-brand {
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 4px;
+      color: #38bdf8;
+      opacity: 0.85;
+      margin-bottom: 6px;
+    }
+
     /* Contextual HUD: no static text during play. The district label stays in
        the DOM as the source of truth that drives the zone toast. */
     #zone-display { display: none; }
@@ -823,9 +836,10 @@
       border: 1px solid rgba(220, 38, 38, 0.5);
       color: #f8fafc;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px;
+      font-size: 20px;
+      line-height: 1;
       font-weight: 700;
-      padding: 7px 14px;
+      padding: 4px 12px 7px;
       border-radius: 2px;
       cursor: pointer;
       display: flex;
@@ -1245,14 +1259,15 @@
       <!-- Terminal Header -->
       <div class="terminal-header">
         <div class="terminal-title-group">
+          <div class="terminal-brand">ROUGHTALE8</div>
           <div class="terminal-title">
             <span class="hazard-tag">SEKTOR 08</span>
             <span>TERMINAL PROTOKOL EVASI // SIKLUS VIII</span>
           </div>
           <div class="terminal-sub">DIREKTORAT PERTAHANAN PENYINTAS • FIRMWARE RESISTENSI v8.4 • PILOT: EIDON</div>
         </div>
-        <button class="terminal-close-btn" id="btn-terminal-close-top">
-          [X] KEMBALI KE MEDAN [ESC / TAB]
+        <button class="terminal-close-btn" id="btn-terminal-close-top" aria-label="Tutup terminal">
+          <span aria-hidden="true">&times;</span>
         </button>
       </div>
 
@@ -6217,6 +6232,8 @@
       dialogSpeaker.innerText = target.role ? `${target.name || ''} // ${target.role}` : '';
       dialogBody.innerText = target.dialogue || target.text;
       dialogModal.classList.add('open');
+      const hudEl = document.getElementById('hud-overlay');
+      if (hudEl) hudEl.classList.add('hud-dimmed');
     }
 
     function closeDialog(e) {
@@ -6227,6 +6244,8 @@
       isDialogOpen = false;
       playClickSound();
       dialogModal.classList.remove('open');
+      const hudEl = document.getElementById('hud-overlay');
+      if (hudEl) hudEl.classList.remove('hud-dimmed');
     }
 
     // Attach click, mousedown, pointerdown and touchstart so close button ALWAYS triggers reliably
@@ -6975,11 +6994,15 @@
     function openSurvivalMenu() {
       playClickSound();
       survivalMenuModal.classList.add('open');
+      const hud = document.getElementById('hud-overlay');
+      if (hud) hud.classList.add('hud-dimmed');
     }
 
     function closeSurvivalMenu() {
       playClickSound();
       survivalMenuModal.classList.remove('open');
+      const hud = document.getElementById('hud-overlay');
+      if (hud) hud.classList.remove('hud-dimmed');
     }
 
     function toggleSurvivalMenu() {
