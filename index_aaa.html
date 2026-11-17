@@ -6249,7 +6249,8 @@
       playClickSound();
       dialogModal.classList.remove('open');
       const hudEl = document.getElementById('hud-overlay');
-      if (hudEl) hudEl.classList.remove('hud-dimmed');
+      const menuOpen = document.getElementById('survival-menu-modal')?.classList.contains('open');
+      if (hudEl && !menuOpen) hudEl.classList.remove('hud-dimmed');
     }
 
     // Attach click, mousedown, pointerdown and touchstart so close button ALWAYS triggers reliably
@@ -7005,8 +7006,10 @@
     function closeSurvivalMenu() {
       playClickSound();
       survivalMenuModal.classList.remove('open');
+      // A dialogue may still be open underneath; keep the HUD hidden until it closes.
+      const dialogOpen = document.getElementById('dialog-modal')?.classList.contains('open');
       const hud = document.getElementById('hud-overlay');
-      if (hud) hud.classList.remove('hud-dimmed');
+      if (hud && !dialogOpen) hud.classList.remove('hud-dimmed');
     }
 
     function toggleSurvivalMenu() {
