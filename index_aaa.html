@@ -101,30 +101,6 @@
       border-radius: 50%;
     }
 
-    /* Toast Notification for Memory Shards */
-    #shard-toast {
-      position: absolute;
-      top: 148px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-20px);
-      background: rgba(10, 16, 28, 0.95);
-      border: 1.5px solid #38bdf8;
-      box-shadow: 0 12px 35px rgba(0,0,0,0.8), 0 0 25px rgba(56, 189, 248, 0.35);
-      padding: 12px 26px;
-      border-radius: 9999px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 12px;
-      color: #f8fafc;
-      z-index: 35;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.14s ease, transform 0.14s ease; will-change: opacity, transform;
-    }
-    #shard-toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
     /* Welcome / Start Screen Overlay */
     #start-overlay {
       position: absolute;
@@ -322,6 +298,32 @@
       transition: opacity 0.1s ease;
     }
     #anomaly-flash.active { opacity: 1; }
+
+    /* Contextual HUD toast: the single text channel during play */
+    #hud-toast {
+      position: fixed;
+      left: 50%;
+      top: 26px;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 8px 20px;
+      border-radius: 9999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      white-space: nowrap;
+      color: #e2e8f0;
+      background: rgba(9, 13, 22, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      z-index: 40;
+    }
+    #hud-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #hud-toast.tone-warn { color: #fecaca; border-color: rgba(239, 68, 68, 0.7); }
+    #hud-toast.tone-good { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.6); }
+    #hud-toast.tone-bad  { color: #fca5a5; border-color: rgba(220, 38, 38, 0.8); }
     .top-controls {
       display: flex;
       align-items: center;
@@ -1162,9 +1164,6 @@
     <div class="visor-crosshair"></div>
   </div>
 
-  <!-- Memory Shard Discovery Toast -->
-  <div id="shard-toast"><span class="toast-tag">[RECOVERED]</span> MEMORY SHARD // FRAGMENT SIKLUS VII TERBUKA</div>
-
   <!-- Ambient Soundtrack -->
   <audio id="ambient-audio" loop preload="auto">
     <source src="web-prototype/assets/bgm_dark.mp3" type="audio/mpeg">
@@ -1269,6 +1268,8 @@
       </div>
     </div>
   </div>
+
+  <div id="hud-toast"><span class="hud-toast-text"></span></div>
 
   <!-- NPC & Landmark Dialogue Modal -->
     <!-- SURVIVAL TERMINAL, INSTRUCTION CODEX & SETTINGS MODAL -->
@@ -3681,7 +3682,12 @@
       const scText = document.getElementById('shard-counter-text');
       if (scText) scText.innerText = `SHARDS: ${collectedShards} / 5`;
       playShardSound();
-      showShardToast(`[MEMORY RECOVERED] ${sh.title} (${collectedShards}/5)`, 6000);
+      showHudToast(`MEMORY SHARD ${collectedShards} / 5`, { duration: 2600, tone: 'good' });
+      if (collectedShards === 5) {
+        // The toast channel replaces rather than queues, so delay the
+        // completion line so the player still reads "5 / 5" first.
+        setTimeout(() => showHudToast('ARSIP SIKLUS VII LENGKAP', { duration: 3500, tone: 'good' }), 2700);
+      }
       openDialog({
         title: sh.title,
         tag: `FRAGMEN MEMORI (${collectedShards}/5)`,
@@ -5570,18 +5576,7 @@
       playSeismicTremorSound();
 
       // Tactical toast notification
-      const toast = document.getElementById('shard-toast');
-      if (toast) {
-        toast.innerText = "[ PERINGATAN: ANOMALI SEISMIK // STRUKTUR SIKLUS VIII TIDAK STABIL ]";
-        toast.style.borderColor = "#ef4444";
-        toast.style.color = "#fca5a5";
-        toast.classList.add('show');
-        setTimeout(() => {
-          toast.classList.remove('show');
-          toast.style.borderColor = "";
-          toast.style.color = "";
-        }, 4200);
-      }
+      showHudToast('[ PERINGATAN: ANOMALI SEISMIK // STRUKTUR SIKLUS VIII TIDAK STABIL ]', { duration: 4200, tone: 'warn' });
     }
 
     function updateWorldCollapse(delta, time) {
@@ -6184,15 +6179,28 @@
     const btnCloseDialog = document.getElementById('btn-close-dialog');
     const zoneDisplay = document.getElementById('zone-display');
     const shardCounter = document.getElementById('shard-counter');
-    const shardToast = document.getElementById('shard-toast');
 
-    let shardToastTimer = null;
-    function showShardToast(msg, duration = 6500) {
-      shardToast.innerText = msg;
-      shardToast.classList.add('show');
-      if (shardToastTimer) clearTimeout(shardToastTimer);
-      shardToastTimer = setTimeout(() => { shardToast.classList.remove('show'); }, duration);
+    // Single contextual text channel. New toasts replace the current one so
+    // the screen never stacks messages.
+    const hudToastEl = document.getElementById('hud-toast');
+    const hudToastTextEl = hudToastEl ? hudToastEl.querySelector('.hud-toast-text') : null;
+    let hudToastTimer = null;
+
+    function showHudToast(text, opts = {}) {
+      if (!hudToastEl || !hudToastTextEl) return;
+      const duration = opts.duration ?? 2400;
+      const tone = opts.tone || 'info';
+      hudToastTextEl.textContent = text;
+      hudToastEl.classList.remove('tone-info', 'tone-warn', 'tone-good', 'tone-bad');
+      hudToastEl.classList.add('tone-' + tone);
+      hudToastEl.classList.add('show');
+      if (hudToastTimer) clearTimeout(hudToastTimer);
+      hudToastTimer = setTimeout(() => {
+        hudToastEl.classList.remove('show');
+        hudToastTimer = null;
+      }, duration);
     }
+    window.showHudToast = showHudToast;
 
     function enterWorld() {
       initAudioCtx();
