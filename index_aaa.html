@@ -472,14 +472,20 @@
       gap: 16px;
     }
     .radar-box {
-      width: 120px;
-      height: 120px;
+      width: 96px;
+      height: 96px;
       border-radius: 50%;
       background: rgba(8, 12, 20, 0.88);
       border: 1.5px solid rgba(56, 189, 248, 0.35);
       box-shadow: 0 8px 28px rgba(0,0,0,0.7), inset 0 0 20px rgba(56, 189, 248, 0.1);
       position: relative;
       overflow: hidden;
+      opacity: 0.42;
+      transition: opacity 0.35s ease, border-color 0.35s ease;
+    }
+    .radar-box.alert {
+      opacity: 0.9;
+      border-color: rgba(239, 68, 68, 0.6);
     }
     #radar-canvas {
       width: 100%;
@@ -5778,7 +5784,6 @@
     let anomalyFlashTimer = 0;
     const anomalyAlertEl = document.getElementById('anomaly-alert');
     const anomalyFlashEl = document.getElementById('anomaly-flash');
-    const zoneIndicatorEl = document.getElementById('zone-display');
 
     function updateKamiAnomaly(delta, time) {
       const a = kamiAnomaly;
@@ -5935,9 +5940,8 @@
 
       const anomalyActive = a.mode !== 'patrol';
       anomalyAlertEl.classList.toggle('active', anomalyActive);
-      // The district badge wraps to several lines on narrow viewports and would
-      // sit behind the alert ribbon, so fade it out while the alert is up.
-      zoneIndicatorEl.style.opacity = anomalyActive ? '0' : '';
+      const radarBoxEl = document.querySelector('.radar-box');
+      if (radarBoxEl) radarBoxEl.classList.toggle('alert', anomalyActive);
       if (anomalyFlashTimer > 0) {
         anomalyFlashTimer -= delta;
         anomalyFlashEl.classList.add('active');
