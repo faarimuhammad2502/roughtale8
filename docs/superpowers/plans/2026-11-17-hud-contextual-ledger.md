@@ -34,4 +34,17 @@ Task 6: complete (commits 0dfe447..23c6350, tests: radar 96x96 opacity 0.42, no 
 - Task 6: Ruling: `const zoneIndicatorEl` dihapus karena satu-satunya pemakaian (opacity saat anomali) sudah tidak relevan setelah `#zone-display` di-`display:none`. Biaya jika salah: tidak ada.
 - Task 6: Ruling: CSS mati (`.game-title`, `.game-subtitle`, `.hud-btn`, `.time-badge`, `.time-dot`, `.radar-label`, `.vital-status`, `.vital-tag`, `.vital-name`, `.hud-briefing-tag`) tidak dihapus di task ini — tidak ada biaya runtime, dan penghapusan massal berisiko memotong aturan yang masih dipakai turunannya. Biaya jika salah: file menyimpan ±60 baris CSS tak terpakai.
 
+Task 7: complete (commits 23c6350..f1154c4, tests: syntax exit 0; start screen -> entered; 3 camera toasts; F/Space/Shift no error; 4 field posts open matching titles; VANCE dialog; shard toast 'MEMORY SHARD 1 / 5' + dialog; meshes 1092; npcs 12; FPS 59.9-60; console errors 0; 3 perf rules present)
+
+## Final review
+- Final review: self-review (no subagent reviewer dispatched — free model quota is limited and Faari asked to continue with the visual pass next). Weakness acknowledged: same author, same blind spots.
+- Final: fixed menu/dialogue overlap — `closeSurvivalMenu` dan `closeDialog` sekarang tidak saling membuka `hud-dimmed` saat modal lain masih terbuka. Verified in browser: dialog open -> TAB open -> TAB close -> HUD stays dimmed -> dialog close -> HUD restored. Commit 58f3f98.
+- Final: Ruling: `visibleTexts` berisi `R8` karena teks itu bagian dari monogram logo SVG yang Faari setujui sebagai penanda menu, bukan label HUD. Biaya jika salah: satu label dua karakter tetap terlihat di pojok kanan atas.
+- Final: Ruling: CSS mati dibiarkan (lihat Task 6 ruling). Biaya jika salah: ±60 baris tak terpakai.
+
+## Hasil
+- File: 288.297 bytes (dari 301.359), −13 KB.
+- FPS 60, mesh 1.092, 0 console error.
+
+
 Task 1: complete (commits 9a35cb7..HEAD, tests: browser duplicate-id assertion -> {modals:1,closeTop:1,closeBottom:1}, console errors 0)
