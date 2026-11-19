@@ -37,10 +37,11 @@ Command-level evidence from the deterministic frame pump described below:
 
 ### Known gap
 
-Screenshots and live FPS could not be captured because the browser tab is
-occluded (`document.hasFocus() = false`), which pauses `requestAnimationFrame`
-and blocks `browser.screenshot`. The first-visual-confirmation of the hair
-breakup and rifle silhouette is therefore still open. Nothing else is blocked.
+`browser.screenshot` still fails whenever the browser tab is not the foreground
+window. Round 2 worked around it: render one frame, read
+`renderer.domElement.toDataURL('image/png')`, and POST it to a local capture
+server (`127.0.0.1:8091`). The PNGs come out identical to a screenshot, so
+visual review no longer needs a visible tab.
 
 ## Testing without a visible window
 
@@ -96,3 +97,32 @@ Delete the copy afterwards; never ship the shim in `index_aaa.html`.
 - New static props call `flattenStaticGroup`.
 - No static HUD text; contextual toasts and the monogram menu only.
 - Budget: ~60 fps, 0 console errors.
+
+## Round 2 — first visual review and polish (Nov 20)
+
+The first real look at the hero came from the canvas-capture path. Rifle,
+backpack and face read well; four things did not. All four were fixed in
+`index_aaa.html` only:
+
+| Fix | Before | After |
+|-----|--------|-------|
+| Shoulders | Sphere bolted to the side, "football pads" | Deltoid squashed to 0.78/0.92/0.96, lowered 3 cm, pulled 8 mm inboard and rolled 0.18 rad so it flows into the arm capsule |
+| Backpack straps | 0.036 x 0.345 x **0.185** slab floating 7 cm off the chest | 0.030 x 0.290 x 0.016 chamfered webbing at z 0.146, rotated -sx*0.45 so the pair follows the shoulder line |
+| Hair | Smooth glossy dome plus thin capsules poking out as antennae | Every hair shell and the back volume now get a deterministic vertex-lump pass (+-4-5%); strands are 18 thicker clumps kept off the crown (theta 0.42-0.94); fringe is uneven with a second short row |
+| Neck | Bare thin stalk, head floating above the collar | Neck widened to 0.062/0.074, head dropped 1.4 cm, open jacket collar added at y 0.586 |
+
+Verification after round 2 (deterministic frame pump, `__pump_test.html`
+deleted afterwards):
+
+- `node --check` exit 0; console errors `[]`.
+- 3 camera modes, 4 terminal dossiers, memory shard 5 -> 4.
+- **13.99 ms/frame** over 90 pumped frames (~71 fps), 1110 meshes, 12 NPCs.
+- `rigParts = { headSculpt, hairStrands: 18, silhouetteDetail, backpackDetail, weaponParts: 23 }`.
+- Rifle still merges to 2 meshes (5496 + 72 verts).
+
+Still stylised rather than photoreal, and deliberately so at this budget: legs
+and arms keep their segment rings, the face is doll-like at 40 cm, and the
+crown can still look spiky from three-quarter rear. Further gains need either
+more geometry per limb or a texture pass, neither of which fits the current
+triangle budget.
+
