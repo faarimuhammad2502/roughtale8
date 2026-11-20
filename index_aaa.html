@@ -2512,20 +2512,35 @@
     mShaft.receiveShadow = true;
     monolithGroup.add(mShaft);
 
+    // Rune conduits: a dedicated low-glow material. The shared window material
+    // is near-white at 1.75 emissive, which bloomed the whole obelisk into a
+    // white beam instead of the dark stone the lore describes.
+    const matMonolithRune = new THREE.MeshStandardMaterial({
+      color: 0x14323b, emissive: 0x0e6b7d, emissiveIntensity: 0.55, roughness: 0.45, metalness: 0.25
+    });
+
+    // Aged bronze instead of polished gold: the shared matGoldSpire is nearly a
+    // mirror at roughness 0.22, so the four buttress fins bloomed into flat
+    // white panels at the base of the obelisk.
+    const matMonolithBronze = new THREE.MeshStandardMaterial({
+      color: 0x6f5324, emissive: 0x2b1a05, emissiveIntensity: 0.20,
+      roughness: 0.68, metalness: 0.45, envMapIntensity: 0.45
+    });
+
     [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach((ang) => {
-      const runeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 8.8, 0.12), matWindowCyan);
+      const runeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.075, 8.8, 0.075), matMonolithRune);
       runeStrip.position.set(Math.sin(ang) * 0.68, 8.2, Math.cos(ang) * 0.68);
       monolithGroup.add(runeStrip);
 
       // 4 Buttress Fins at the base of the Obelisk
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.6, 0.65), matGoldSpire);
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.6, 0.65), matMonolithBronze);
       fin.position.set(Math.sin(ang) * 1.18, 2.1, Math.cos(ang) * 1.18);
       fin.rotation.y = ang;
       monolithGroup.add(fin);
     });
 
     // Golden Pyramidal Apex Spire & Orbiting Halo Rings
-    const mApex = new THREE.Mesh(new THREE.ConeGeometry(0.82, 2.6, 4), matGoldSpire);
+    const mApex = new THREE.Mesh(new THREE.ConeGeometry(0.82, 2.6, 4), matMonolithBronze);
     mApex.rotation.y = Math.PI / 4;
     mApex.position.y = 14.8;
     mApex.castShadow = true;
@@ -2570,13 +2585,13 @@
       pillarR.castShadow = true;
       bridgeGroup.add(pillarR);
 
-      const deckL = new THREE.Mesh(new THREE.BoxGeometry(16, 1.2, 7.5), matBrutalist);
+      const deckL = new THREE.Mesh(new THREE.BoxGeometry(16, 1.2, 7.5), matConcretePier);
       deckL.position.set(-12, 9.2, 0);
       deckL.rotation.z = -0.06;
       deckL.castShadow = true;
       bridgeGroup.add(deckL);
 
-      const deckR = new THREE.Mesh(new THREE.BoxGeometry(15, 1.2, 7.5), matBrutalist);
+      const deckR = new THREE.Mesh(new THREE.BoxGeometry(15, 1.2, 7.5), matConcretePier);
       deckR.position.set(11.5, 8.8, 0);
       deckR.rotation.z = 0.12;
       deckR.castShadow = true;
@@ -2599,6 +2614,35 @@
       container.rotation.y = 0.18;
       container.castShadow = true;
       bridgeGroup.add(container);
+
+      // Bridge detail: parapets, deck joints and underside girders. Without
+      // these the span reads as two plain black planks over the street.
+      [
+        { x: -12, y: 9.2, rot: -0.06, len: 16 },
+        { x: 11.5, y: 8.8, rot: 0.12, len: 15 }
+      ].forEach(({ x, y, rot, len }) => {
+        [-1, 1].forEach((zSide) => {
+          const parapet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.60, 0.30), matRubble);
+          parapet.position.set(x, y + 0.88, zSide * 3.6);
+          parapet.rotation.z = rot;
+          parapet.castShadow = true;
+          bridgeGroup.add(parapet);
+
+          const girder = new THREE.Mesh(new THREE.BoxGeometry(len, 0.34, 0.46), matDarkMetal);
+          girder.position.set(x, y - 0.74, zSide * 2.1);
+          girder.rotation.z = rot;
+          bridgeGroup.add(girder);
+        });
+
+        for (let i = -2; i <= 2; i++) {
+          const joint = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 7.4), matDarkMetal);
+          joint.position.set(x + i * (len / 5.2), y + 0.61, 0);
+          joint.rotation.z = rot;
+          bridgeGroup.add(joint);
+        }
+      });
+
+      flattenStaticGroup(bridgeGroup);
     }
     buildCollapsedOverpass(-14);
 

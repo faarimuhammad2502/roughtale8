@@ -126,3 +126,27 @@ crown can still look spiky from three-quarter rear. Further gains need either
 more geometry per limb or a texture pass, neither of which fits the current
 triangle budget.
 
+## Round 3 — world pass (Nov 20)
+
+Four environment fixes, all in `index_aaa.html`, all evidence-driven from
+captured frames:
+
+| Fix | Cause found | Change |
+|-----|-------------|--------|
+| Monolith base was two flat white panels | The four buttress fins used `matGoldSpire`: metalness 1.0, roughness 0.22, envMapIntensity 1.4, so they reflected the env map to pure white | New `matMonolithBronze` (0x6f5324, roughness 0.68, metalness 0.45, envMapIntensity 0.45) for fins and apex |
+| Whole obelisk bloomed into a white beam | Rune conduits borrowed `matWindowCyan` (near-white colour, emissiveIntensity 1.75) | New `matMonolithRune` (0x14323b, emissive 0x0e6b7d at 0.55), strips narrowed 0.12 -> 0.075 |
+| Bridge decks showed window strips like a lit tower | Decks used `matBrutalist`, whose map/emissiveMap is the city window texture | Decks switched to `matConcretePier` |
+| Bridge was two plain black planks | No parapets, joints or girders | Added 4 parapets, 4 underside girders and 10 expansion joints, then `flattenStaticGroup(bridgeGroup)` |
+
+Verification after round 3 (pump harness, file deleted afterwards):
+
+- `node --check` exit 0, console errors `[]`.
+- 3 camera modes, 4 terminal dossiers, shard 5 -> 4, 12 NPCs.
+- **8.38 ms/frame** over 90 pumped frames at an 800x600 viewport, 1105 meshes.
+
+Still open in the world: the smoke puffs above the fire barrels read as cotton
+balls at close range, and the unlit side faces of background skyscrapers are
+plain concrete. Both need either a sprite/animation pass or per-face facade
+detail on the building generator.
+
+
