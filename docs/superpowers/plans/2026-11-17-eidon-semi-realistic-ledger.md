@@ -1,4 +1,4 @@
-# Eidon Semi-Realistic Pass — Ledger & Handoff
+# Eidon Semi-Realistic Pass â€” Ledger & Handoff
 
 Companion to `2026-11-17-eidon-semi-realistic-design.md` (spec) and
 `2026-11-17-eidon-semi-realistic.md` (plan). Work landed in commit `bca2ce6`
@@ -19,18 +19,18 @@ on `main`, file touched: `index_aaa.html` only.
 
 Command-level evidence from the deterministic frame pump described below:
 
-- `node --check` on the extracted `<script type="module">` → exit 0.
+- `node --check` on the extracted `<script type="module">` â†’ exit 0.
 - Console errors: `[]` on three separate loads.
 - Scene: 1100 meshes, 12 NPCs.
 - Start overlay hides, world enters.
 - `V` cycles all three modes:
-  TACTICAL THIRD-PERSON → FIRST-PERSON VIEW → RE4 OVER-THE-SHOULDER.
+  TACTICAL THIRD-PERSON â†’ FIRST-PERSON VIEW â†’ RE4 OVER-THE-SHOULDER.
 - `F` flashlight, `Space` jump, `Shift` sprint dispatch without errors.
 - All four terminal posts prompt and open the right dossier:
   POS MEDIS DR. LIRA, POS TAKTIS KAEL, STASIUN SENSOR NARA, MEJA KERJA REZA.
-- Memory shard: uncollected 5 → 4 while standing at `(0, 1.5, -31.5)`.
+- Memory shard: uncollected 5 â†’ 4 while standing at `(0, 1.5, -31.5)`.
 - Frame cost: 15.11 ms/frame averaged over 90 pumped frames at
-  `(6, 0.02, -14)` with the hero and 12 NPCs live → ~66 fps headroom.
+  `(6, 0.02, -14)` with the hero and 12 NPCs live â†’ ~66 fps headroom.
 - Structure: `mergeRigMeshes(root)` at L5100 is the last step of
   `buildHumanCharacterRig`; `flattenStaticGroup(` at 8 sites including the
   four terminal posts; NPC distance culling intact at L7261.
@@ -98,7 +98,7 @@ Delete the copy afterwards; never ship the shim in `index_aaa.html`.
 - No static HUD text; contextual toasts and the monogram menu only.
 - Budget: ~60 fps, 0 console errors.
 
-## Round 2 — first visual review and polish (Nov 20)
+## Round 2 â€” first visual review and polish (Nov 20)
 
 The first real look at the hero came from the canvas-capture path. Rifle,
 backpack and face read well; four things did not. All four were fixed in
@@ -126,7 +126,7 @@ crown can still look spiky from three-quarter rear. Further gains need either
 more geometry per limb or a texture pass, neither of which fits the current
 triangle budget.
 
-## Round 3 — world pass (Nov 20)
+## Round 3 â€” world pass (Nov 20)
 
 Four environment fixes, all in `index_aaa.html`, all evidence-driven from
 captured frames:
@@ -146,7 +146,31 @@ Verification after round 3 (pump harness, file deleted afterwards):
 
 Still open in the world: the smoke puffs above the fire barrels read as cotton
 balls at close range, and the unlit side faces of background skyscrapers are
-plain concrete. Both need either a sprite/animation pass or per-face facade
-detail on the building generator.
+plain concrete. Both were addressed in round 4.
 
+## Round 4 â€” district palette & facade pass (Nov 22)
 
+Brief: fewer window colours, a dead district where only a few blocks still run,
+Resident Evil-style facade grime and hardware, and fix the "cotton ball" smoke.
+
+| Problem seen in frames | Cause found | Change |
+|------------------------|-------------|--------|
+| Every tower was a grid of blue and amber windows | Window seed was 34% warm / 13% cyan and `matBrutalist.emissiveIntensity` was 1.15 | Seed is now ~6% warm, ~12% dim, ~4% cold, ~78% dark; base intensity 0.30 |
+| All 14 towers were equally lit | One shared material, no per-block state | Per-block occupancy hash: 3 operating (`matBrutalistLit`), 2 dormant, 9 abandoned (`matBrutalistDead`, no glass wall) |
+| Cold accent read as neon cyan | `matWindowCyan` is near-white at 1.75 | Buildings use new `matFacadeCold` (0x37605a at 0.45) and `matFacadeWarm` with gradient pane textures |
+| Lit windows were flat beige rectangles | Emissive-only boxes with no map | `texPaneWarm` / `texPaneCold` gradient + mullion tiles, `emissiveMap` driven |
+| Flanks and backs were blank concrete | Facade geometry only on the street face | Corner pilasters, twin downpipes with brackets, conduit, boarded bays, AC boxes, slab rails, rear service riser, rooftop vents |
+| Street grid still looked robotic | Every bay had a lintel and mullion | 18% of lintels and 32% of mullions omitted; bay size and offset jittered; abandoned bays board up with planks |
+| North gate was a blank rust slab | Recessed 14x10 door with no detail | 7 ribs, 4 rivet rows, 3 cross beams, hazard strip, plate and warning lamps, 6 concrete buttresses; `flattenStaticGroup` |
+| White "cotton ball" puffs floated over the road | `steamSystem` reused `softDot` (hard white centre) at size 0.95 with additive blending | New irregular `texSteamWisp` mask, grey 0x8b96a0, opacity 0.17, normal blending, 64 particles |
+
+Verification after round 4 (pump harness, file deleted afterwards):
+
+- `node --check` exit 0, console errors `[]`.
+- 3 camera modes, 4 terminal dossiers, shard 5 -> 4, 12 NPCs.
+- **9.23 ms/frame** over 90 pumped frames at an 800x600 viewport, 1113 meshes.
+- Captures `f1_*` and `h1_*` confirm no white puffs and a mostly dark facade
+  line with sparse warm windows.
+
+Still open: the operating blocks are legible but subtle from the far end of the
+avenue, and the rooftop water tanks still catch a hard specular from the sun.

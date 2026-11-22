@@ -1770,38 +1770,41 @@
     // Asphalt, Rust & Sidewalk now use Poly Haven 1K PBR texture sets directly (zero startup CPU delay)
 
     // Brutalist Concrete Facade Texture + Synchronized Emissive Window Map
+    // Window occupancy map. The district is derelict, so the vast majority of
+    // bays are dead; only ~6% still have warm power and ~4% a cold fluorescent
+    // tube. `tone` is reused by the texture pass to board up some dead bays.
     const windowLayoutSeed = [];
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
         const r = Math.sin(row * 17.3 + col * 31.7) * 0.5 + 0.5;
         let state = 'dark';
-        if (r > 0.66) state = 'warm';
-        else if (r < 0.13) state = 'cyan';
-        else if (r > 0.48) state = 'dim';
-        windowLayoutSeed.push({ row, col, state, blindRatio: 0.25 + (r * 0.5) });
+        if (r > 0.935) state = 'warm';
+        else if (r > 0.815) state = 'dim';
+        else if (r < 0.045) state = 'cold';
+        windowLayoutSeed.push({ row, col, state, tone: r, blindRatio: 0.25 + (r * 0.5) });
       }
     }
 
     const texBrutalist = createProceduralTexture(512, 512, (ctx, w, h) => {
-      ctx.fillStyle = '#1b222d';
+      ctx.fillStyle = '#202227';
       ctx.fillRect(0, 0, w, h);
 
       // Horizontal floor slab joints & recessed shadow bands
       for (let y = 0; y < h; y += 64) {
-        ctx.fillStyle = '#0e131a';
+        ctx.fillStyle = '#0d0f12';
         ctx.fillRect(0, y, w, 5);
-        ctx.fillStyle = '#263040';
+        ctx.fillStyle = '#2b2d32';
         ctx.fillRect(0, y + 5, w, 2);
       }
 
       // Vertical modular concrete panel seams
       for (let x = 0; x < w; x += 64) {
-        ctx.fillStyle = '#121821';
+        ctx.fillStyle = '#16181c';
         ctx.fillRect(x, 0, 3, h);
       }
 
       // Deep recessed window bays with fake room parallax gradient
-      windowLayoutSeed.forEach(({ row, col, state, blindRatio }) => {
+      windowLayoutSeed.forEach(({ row, col, state, tone, blindRatio }) => {
         const x = col * 64 + 12;
         const y = row * 64 + 10;
         const ww = 40;
@@ -1811,20 +1814,25 @@
         ctx.fillStyle = '#070a0f';
         ctx.fillRect(x - 2, y - 2, ww + 4, wh + 4);
 
-        // Interior room depth gradient (simulates ceiling + back wall perspective)
+        // Interior room depth gradient. Even the "warm" rooms are almost
+        // black; the glow comes from the emissive map, not the diffuse pass.
         const roomGrad = ctx.createLinearGradient(x, y, x, y + wh);
         if (state === 'warm') {
-          roomGrad.addColorStop(0, '#45220d');
-          roomGrad.addColorStop(0.55, '#783914');
-          roomGrad.addColorStop(1, '#1e130c');
-        } else if (state === 'cyan') {
-          roomGrad.addColorStop(0, '#0c334a');
-          roomGrad.addColorStop(0.6, '#134e6f');
-          roomGrad.addColorStop(1, '#081b26');
+          roomGrad.addColorStop(0, '#2a1c10');
+          roomGrad.addColorStop(0.55, '#14100b');
+          roomGrad.addColorStop(1, '#08090b');
+        } else if (state === 'cold') {
+          roomGrad.addColorStop(0, '#12201f');
+          roomGrad.addColorStop(0.6, '#0b1315');
+          roomGrad.addColorStop(1, '#07090b');
+        } else if (state === 'dim') {
+          roomGrad.addColorStop(0, '#14171b');
+          roomGrad.addColorStop(0.5, '#0c0f13');
+          roomGrad.addColorStop(1, '#07080a');
         } else {
-          roomGrad.addColorStop(0, '#070a10');
-          roomGrad.addColorStop(0.5, '#111823');
-          roomGrad.addColorStop(1, '#06080c');
+          roomGrad.addColorStop(0, '#0a0c10');
+          roomGrad.addColorStop(0.5, '#0e1116');
+          roomGrad.addColorStop(1, '#06080a');
         }
         ctx.fillStyle = roomGrad;
         ctx.fillRect(x, y, ww, wh);
@@ -1837,6 +1845,39 @@
         ctx.fillStyle = '#161e29';
         ctx.fillRect(x + ww / 2 - 1, y, 2, wh);
         ctx.fillRect(x, y + Math.floor(wh * 0.58), ww, 2);
+
+        // A few dead bays are boarded from the inside. The planks break the
+        // perfect window grid that made every tower read as robot panelling.
+        if (state === 'dim' && tone > 0.86) {
+          ctx.save();
+          ctx.translate(x + ww / 2, y + wh / 2);
+          ctx.rotate((tone - 0.86) * 1.6);
+          ctx.fillStyle = '#2b2219';
+          ctx.fillRect(-ww / 2 - 3, -wh * 0.30, ww + 6, 8);
+          ctx.fillStyle = '#241c14';
+          ctx.fillRect(-ww / 2 - 3, wh * 0.08, ww + 6, 7);
+          ctx.fillStyle = 'rgba(0,0,0,0.5)';
+          ctx.fillRect(-ww / 2 - 3, -wh * 0.30 + 8, ww + 6, 2);
+          ctx.restore();
+        }
+
+        // Rust bleed under a few sills and the occasional cracked pane.
+        if (tone > 0.34 && tone < 0.40) {
+          const drip = ctx.createLinearGradient(x, y + wh, x, y + wh + 26);
+          drip.addColorStop(0, 'rgba(88, 44, 22, 0.30)');
+          drip.addColorStop(1, 'rgba(88, 44, 22, 0)');
+          ctx.fillStyle = drip;
+          ctx.fillRect(x + 6, y + wh + 1, ww - 12, 26);
+        }
+        if (tone > 0.58 && tone < 0.61) {
+          ctx.strokeStyle = 'rgba(146, 156, 168, 0.28)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x + 5, y + wh - 4);
+          ctx.lineTo(x + ww * 0.42, y + wh * 0.52);
+          ctx.lineTo(x + ww - 7, y + 4);
+          ctx.stroke();
+        }
       });
 
       // Weathering & soot streaks
@@ -1865,16 +1906,16 @@
 
         const eGrad = ctx.createLinearGradient(x, y, x, y + wh);
         if (state === 'warm') {
-          eGrad.addColorStop(0, '#fbbf24');
-          eGrad.addColorStop(0.65, '#d97706');
-          eGrad.addColorStop(1, '#78350f');
-        } else if (state === 'cyan') {
-          eGrad.addColorStop(0, '#38bdf8');
-          eGrad.addColorStop(0.7, '#0284c7');
-          eGrad.addColorStop(1, '#0c4a6e');
+          eGrad.addColorStop(0, '#c98a4a');
+          eGrad.addColorStop(0.65, '#7a4a1c');
+          eGrad.addColorStop(1, '#2a1708');
+        } else if (state === 'cold') {
+          eGrad.addColorStop(0, '#4f7f76');
+          eGrad.addColorStop(0.7, '#2b4a45');
+          eGrad.addColorStop(1, '#101c1b');
         } else {
-          eGrad.addColorStop(0, '#475569');
-          eGrad.addColorStop(1, '#1e293b');
+          eGrad.addColorStop(0, '#2b3036');
+          eGrad.addColorStop(1, '#14181d');
         }
         ctx.fillStyle = eGrad;
         ctx.fillRect(x, y, ww, wh);
@@ -1886,6 +1927,29 @@
     });
     texBrutalistEmissive.repeat.set(1, 3);
     texBrutalistEmissive.colorSpace = THREE.SRGBColorSpace;
+
+    // Small gradient tiles for the 3D window panes. Without them, a lit bay is
+    // a flat beige rectangle; the gradient adds a ceiling-to-floor falloff and
+    // a dark mullion so it reads as glazing.
+    function makePaneTexture(top, mid, bottom) {
+      const tex = createProceduralTexture(64, 64, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, top);
+        g.addColorStop(0.55, mid);
+        g.addColorStop(1, bottom);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(w / 2 - 2, 0, 4, h);
+        ctx.fillStyle = 'rgba(0,0,0,0.30)';
+        ctx.fillRect(0, h * 0.62, w, 3);
+      });
+      tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    const texPaneWarm = makePaneTexture('#d8ab63', '#a06a2c', '#41260e');
+    const texPaneCold = makePaneTexture('#8fb8ae', '#4e7a72', '#1c2e2c');
 
     // Corroded Rusted Metal Texture
     const texRust = createProceduralTexture(256, 256, (ctx, w, h) => {
@@ -2117,7 +2181,7 @@
       map: texBrutalist,
       emissiveMap: texBrutalistEmissive,
       emissive: new THREE.Color(0xffffff),
-      emissiveIntensity: 1.15,
+      emissiveIntensity: 0.30,
       normalMap: pbrConcrete.normalMap,
       roughnessMap: pbrConcrete.roughnessMap,
       aoMap: pbrConcrete.aoMap,
@@ -2125,8 +2189,29 @@
       normalScale: new THREE.Vector2(0.45, 0.45),
       roughness: 0.95, metalness: 0.06, envMapIntensity: 0.9
     });
+    // Per-building variants so the district can read as mostly dead with a
+    // handful of blocks still on the grid. Clones share the same textures.
+    const matBrutalistDead = matBrutalist.clone();
+    matBrutalistDead.emissiveIntensity = 0.0;
+    const matBrutalistLit = matBrutalist.clone();
+    matBrutalistLit.emissiveIntensity = 1.30;
+    // Muted facade glazing for the building generator. The bright window
+    // materials stay reserved for shards and NPC props.
+    const matFacadeWarm = new THREE.MeshStandardMaterial({
+      map: texPaneWarm, emissiveMap: texPaneWarm,
+      color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.05,
+      roughness: 0.35, metalness: 0.1
+    });
+    const matFacadeCold = new THREE.MeshStandardMaterial({
+      map: texPaneCold, emissiveMap: texPaneCold,
+      color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.58,
+      roughness: 0.35, metalness: 0.1
+    });
+    const matWindowDead = new THREE.MeshStandardMaterial({
+      color: 0x080c11, roughness: 0.18, metalness: 0.45, envMapIntensity: 0.85
+    });
     const matConcretePier = new THREE.MeshStandardMaterial({
-      ...pbrConcrete, color: 0x333d4b, roughness: 0.92, metalness: 0.06, envMapIntensity: 0.85,
+      ...pbrConcrete, color: 0x34373a, roughness: 0.95, metalness: 0.05, envMapIntensity: 0.65,
       aoMapIntensity: 0.6
     });
     const matWindowWarm = new THREE.MeshStandardMaterial({
@@ -2136,7 +2221,7 @@
       color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 1.75, roughness: 0.15, metalness: 0.1
     });
     const matParallaxGlass = new THREE.MeshPhysicalMaterial({
-      color: 0x0b131e, roughness: 0.08, metalness: 0.15, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.85
+      color: 0x070b10, roughness: 0.18, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.10, envMapIntensity: 0.95
     });
     const matRubble = new THREE.MeshStandardMaterial({ color: 0x1c232e, roughness: 0.95, metalness: 0.03 });
     const matBarrier = new THREE.MeshStandardMaterial({ map: texHazard, roughness: 0.88, metalness: 0.06 });
@@ -2325,6 +2410,27 @@
       ctx.fillRect(0, 0, w, h);
     });
     softDot.wrapS = softDot.wrapT = THREE.ClampToEdgeWrapping;
+
+    // Irregular, mostly transparent wisp mask. The old vent steam reused the
+    // hard white centre of softDot with additive blending, which bloomed into
+    // cotton balls hanging over the road.
+    const texSteamWisp = createProceduralTexture(128, 128, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      [
+        [0.50, 0.64, 0.34, 0.16],
+        [0.42, 0.48, 0.24, 0.13],
+        [0.60, 0.42, 0.19, 0.11],
+        [0.50, 0.30, 0.13, 0.08]
+      ].forEach(([cx, cy, r, a]) => {
+        const g = ctx.createRadialGradient(cx * w, cy * h, 0, cx * w, cy * h, r * w);
+        g.addColorStop(0, 'rgba(255,255,255,' + a + ')');
+        g.addColorStop(0.55, 'rgba(255,255,255,' + (a * 0.4) + ')');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      });
+    });
+    texSteamWisp.wrapS = texSteamWisp.wrapT = THREE.ClampToEdgeWrapping;
 
     const particleCount = 420;
     const particleGeo = new THREE.BufferGeometry();
@@ -2698,23 +2804,36 @@
       const inwardSign = x > 0 ? -1 : 1; // +1 faces street if building is on left (x < 0), -1 if on right (x > 0)
       const streetFaceX = inwardSign * (w / 2);
 
+      // Occupancy roll per block: most towers are abandoned, a couple still
+      // have power, and the rest sit in between with a few emergency lights.
+      const occupancy = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+      const occ = occupancy - Math.floor(occupancy);
+      const operating = occ > 0.84;
+      const abandoned = occ < 0.70;
+      const facadeMaterial = operating ? matBrutalistLit : (abandoned ? matBrutalistDead : matBrutalist);
+
       // Core Tower Mass with Emissive Window Texture
-      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matBrutalist);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), facadeMaterial);
       body.position.y = h / 2;
       body.castShadow = true;
       body.receiveShadow = true;
       bGroup.add(body);
 
-      // Recessed Curtain-Wall Glass Plane on Street & Side Facades
-      const glassWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, h - 4.8, d - 1.4), matParallaxGlass);
-      glassWall.position.set(streetFaceX + inwardSign * 0.05, h / 2 + 1.8, 0);
-      bGroup.add(glassWall);
+      // Recessed Curtain-Wall Glass Plane on the street facade. Only the
+      // foreground canyon needs it, and abandoned blocks have theirs blown
+      // out entirely, exposing the dark interior bays.
+      if (Math.abs(x) < 30 && !abandoned) {
+        const glassWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, h - 4.8, d - 1.4), matParallaxGlass);
+        glassWall.position.set(streetFaceX + inwardSign * 0.05, h / 2 + 1.8, 0);
+        bGroup.add(glassWall);
+      }
 
       const concreteGeos = [];
       const darkMetalGeos = [];
       const rustGeos = [];
       const warmWinGeos = [];
       const cyanWinGeos = [];
+      const deadWinGeos = [];
 
       // 1. GROUND-FLOOR 3D STOREFRONT COLONNADE (Open Pillars, Canopy Awning, Shop Windows & Neon Header)
       const canopyBeam = new THREE.BoxGeometry(1.35, 0.48, d + 0.9);
@@ -2726,12 +2845,22 @@
       shopGlass.position.set(streetFaceX + inwardSign * 0.08, 2.0, 0);
       bGroup.add(shopGlass);
 
-      // Glowing Storefront Signboard Strip under the canopy
-      const isCyanSign = ((Math.abs(x + z) % 3) === 0);
+      // Storefront signboard: only operating blocks keep theirs powered.
       const signGeo = new THREE.BoxGeometry(0.14, 0.42, d * 0.52);
       signGeo.translate(streetFaceX + inwardSign * 0.98, 4.35, 0);
-      if (isCyanSign) cyanWinGeos.push(signGeo);
-      else warmWinGeos.push(signGeo);
+      if (operating) {
+        if ((Math.abs(x + z) % 3) === 0) cyanWinGeos.push(signGeo);
+        else warmWinGeos.push(signGeo);
+      } else {
+        darkMetalGeos.push(signGeo);
+      }
+
+      // Abandoned blocks have their shopfront sealed behind a rusted shutter.
+      if (!operating) {
+        const shutter = new THREE.BoxGeometry(0.12, 3.3, d - 2.4);
+        shutter.translate(streetFaceX + inwardSign * 0.14, 1.92, 0);
+        rustGeos.push(shutter);
+      }
 
       // 5 Vertical Street-Facing Concrete Piers + Ground Colonnade Pillars
       const pierCount = 5;
@@ -2761,22 +2890,27 @@
       const floors = Math.floor((h - 5.0) / 4.0);
       for (let f = 0; f < floors; f++) {
         const fy = 4.6 + f * 4.0;
-        const ledgeGeo = new THREE.BoxGeometry(w + 0.95, 0.38, d + 0.85);
+        const ledgeGeo = new THREE.BoxGeometry(w + 0.95, 0.24, d + 0.85);
         ledgeGeo.translate(inwardSign * 0.14, fy, 0);
-        concreteGeos.push(ledgeGeo);
+        if (Math.sin(x * 0.91 + z * 1.13 + f * 5.7) * 0.5 + 0.5 > 0.12) concreteGeos.push(ledgeGeo);
 
         for (let b = 0; b < pierCount - 1; b++) {
           const wz = -d * 0.42 + ((b + 0.5) / (pierCount - 1)) * (d * 0.84);
           const seed = Math.sin(x * 0.37 + z * 0.53 + f * 7.1 + b * 13.7) * 0.5 + 0.5;
 
-          // Window lintel & vertical mullion frame
-          const lintelGeo = new THREE.BoxGeometry(0.42, 0.22, 2.3);
-          lintelGeo.translate(streetFaceX + inwardSign * 0.18, fy + 2.85, wz);
-          concreteGeos.push(lintelGeo);
+          // Window lintel & vertical mullion frame. Some are missing entirely;
+          // the gaps are what stop the facade reading as a perfect grid.
+          if (seed > 0.18) {
+            const lintelGeo = new THREE.BoxGeometry(0.42, 0.22, 2.3);
+            lintelGeo.translate(streetFaceX + inwardSign * 0.18, fy + 2.85, wz);
+            concreteGeos.push(lintelGeo);
+          }
 
-          const mullionGeo = new THREE.BoxGeometry(0.28, 2.6, 0.14);
-          mullionGeo.translate(streetFaceX + inwardSign * 0.14, fy + 1.5, wz);
-          darkMetalGeos.push(mullionGeo);
+          if (seed > 0.32) {
+            const mullionGeo = new THREE.BoxGeometry(0.28, 2.6, 0.14);
+            mullionGeo.translate(streetFaceX + inwardSign * 0.14, fy + 1.5, wz);
+            darkMetalGeos.push(mullionGeo);
+          }
 
           // 3D Projecting Apartment Balconies + Exterior AC Compressor Units on alternating bays
           if ((f + b) % 3 === 0 && f < floors - 1) {
@@ -2793,18 +2927,133 @@
             rustGeos.push(acBox);
           }
 
-          if (seed > 0.54) {
-            const depthOffset = (seed > 0.80) ? -0.02 : 0.08;
-            const wBox = new THREE.BoxGeometry(0.08, 2.15, 2.05);
-            wBox.translate(streetFaceX + inwardSign * depthOffset, fy + 1.55, wz);
-            if (seed > 0.84) {
-              cyanWinGeos.push(wBox);
-            } else {
-              warmWinGeos.push(wBox);
-            }
+          // Lit bays: operating blocks have most of their windows on, dead
+          // blocks keep a token emergency light. Everything else is dark glass,
+          // and abandoned blocks have some bays boarded over.
+          const litThreshold = operating ? 0.46 : (abandoned ? 0.955 : 0.86);
+          const bayW = 1.75 + seed * 0.45;
+          const bayH = 1.85 + (1 - seed) * 0.55;
+          const bayZ = wz + (seed - 0.5) * 0.30;
+
+          if (seed > litThreshold) {
+            const wBox = new THREE.BoxGeometry(0.08, bayH, bayW);
+            wBox.translate(streetFaceX + inwardSign * 0.08, fy + 1.55, bayZ);
+            if (seed > 0.990) cyanWinGeos.push(wBox);
+            else warmWinGeos.push(wBox);
+          } else if (seed > 0.70 && abandoned) {
+            const bay = new THREE.BoxGeometry(0.06, bayH, bayW);
+            bay.translate(streetFaceX + inwardSign * 0.05, fy + 1.55, bayZ);
+            deadWinGeos.push(bay);
+
+            [1.95, 1.16].forEach((py, pi) => {
+              const plank = new THREE.BoxGeometry(0.09, 0.15, bayW + 0.22);
+              plank.rotateX((seed - 0.5) * (pi === 0 ? 0.20 : -0.14));
+              plank.translate(streetFaceX + inwardSign * 0.13, fy + py, bayZ);
+              rustGeos.push(plank);
+            });
+          } else if (seed > 0.12) {
+            const dBox = new THREE.BoxGeometry(0.06, bayH, bayW);
+            dBox.translate(streetFaceX + inwardSign * 0.05, fy + 1.55, bayZ);
+            deadWinGeos.push(dBox);
           }
         }
       }
+
+      // 2B. SIDE & REAR FACADE DETAIL
+      // The street face used to get all the geometry, so the flanks read as
+      // blank concrete from the avenue. Corner pilasters, downpipes, conduits,
+      // boarded bays and AC boxes break that up on every side, all merged into
+      // the existing buckets so the draw-call cost stays flat.
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        const pil = new THREE.BoxGeometry(0.66, h, 0.66);
+        pil.translate(sx * (w / 2 - 0.18), h / 2, sz * (d / 2 - 0.18));
+        concreteGeos.push(pil);
+      });
+
+      [-1, 1].forEach((zSide) => {
+        const faceZ = zSide * (d / 2);
+
+        // Twin rusted downpipes running the full height of each flank.
+        [-1, 1].forEach((xSide) => {
+          const px = xSide * (w / 2 - 0.62);
+          const pipe = new THREE.CylinderGeometry(0.085, 0.085, h - 1.4, 6);
+          pipe.translate(px, (h - 1.4) / 2 + 0.3, faceZ + zSide * 0.24);
+          rustGeos.push(pipe);
+
+          for (let by = 4.0; by < h - 1.2; by += 4.0) {
+            const bracket = new THREE.BoxGeometry(0.26, 0.10, 0.16);
+            bracket.translate(px, by, faceZ + zSide * 0.18);
+            darkMetalGeos.push(bracket);
+          }
+        });
+
+        // Horizontal service conduit at the first floor line.
+        const conduit = new THREE.BoxGeometry(w * 0.86, 0.10, 0.10);
+        conduit.translate(0, 5.1, faceZ + zSide * 0.17);
+        darkMetalGeos.push(conduit);
+
+        // Per-floor bays: boarded openings, AC units and slab-edge railings.
+        const sideBays = 3;
+        for (let f = 1; f < floors; f++) {
+          const fy = 4.6 + f * 4.0;
+          for (let b = 0; b < sideBays; b++) {
+            const bx = -w * 0.36 + (b / (sideBays - 1)) * (w * 0.72);
+            const seed = Math.sin(x * 0.61 + z * 0.37 + f * 3.7 + b * 9.1 + zSide) * 0.5 + 0.5;
+
+            if (seed > 0.72) {
+              const bay = new THREE.BoxGeometry(2.0, 2.1, 0.10);
+              bay.translate(bx, fy + 1.55, faceZ + zSide * 0.10);
+              deadWinGeos.push(bay);
+
+              const plank = new THREE.BoxGeometry(2.25, 0.17, 0.09);
+              plank.rotateZ((seed - 0.5) * 0.14);
+              plank.translate(bx, fy + 1.95, faceZ + zSide * 0.19);
+              rustGeos.push(plank);
+
+              const plankLow = new THREE.BoxGeometry(2.25, 0.14, 0.09);
+              plankLow.rotateZ((seed - 0.5) * -0.10);
+              plankLow.translate(bx, fy + 1.22, faceZ + zSide * 0.19);
+              rustGeos.push(plankLow);
+            } else if (seed > 0.52) {
+              const ac = new THREE.BoxGeometry(0.62, 0.52, 0.44);
+              ac.translate(bx, fy + 1.05, faceZ + zSide * 0.32);
+              rustGeos.push(ac);
+
+              const acBracket = new THREE.BoxGeometry(0.70, 0.08, 0.50);
+              acBracket.translate(bx, fy + 0.76, faceZ + zSide * 0.30);
+              darkMetalGeos.push(acBracket);
+            }
+          }
+
+          if (f % 2 === 1) {
+            const rail = new THREE.BoxGeometry(w * 0.70, 0.06, 0.06);
+            rail.translate(0, fy + 0.55, faceZ + zSide * 0.46);
+            darkMetalGeos.push(rail);
+            [-1, 1].forEach((rx) => {
+              const post = new THREE.BoxGeometry(0.06, 0.62, 0.06);
+              post.translate(rx * w * 0.35, fy + 0.26, faceZ + zSide * 0.46);
+              darkMetalGeos.push(post);
+            });
+          }
+        }
+      });
+
+      // Rear service riser and pipe: the back of these towers was pure concrete.
+      const backX = -streetFaceX;
+      const riser = new THREE.BoxGeometry(0.55, h * 0.90, 1.6);
+      riser.translate(backX - inwardSign * 0.26, h * 0.45, -d * 0.28);
+      concreteGeos.push(riser);
+
+      const riserPipe = new THREE.CylinderGeometry(0.10, 0.10, h * 0.84, 6);
+      riserPipe.translate(backX - inwardSign * 0.34, h * 0.46, -d * 0.28 + 1.0);
+      rustGeos.push(riserPipe);
+
+      // Rooftop vent stacks.
+      [[-1, 1], [1, -1]].forEach(([vx, vz]) => {
+        const vent = new THREE.CylinderGeometry(0.22, 0.26, 1.1, 8);
+        vent.translate(vx * w * 0.28, h + 0.55, vz * d * 0.24);
+        darkMetalGeos.push(vent);
+      });
 
       // 3. DRAMATIC RUINED ROOFTOP CROWN (Stepped Penthouse, Shattered Steel I-Beams & Water Tank Tower)
       const setbackH = 3.8;
@@ -2860,11 +3109,14 @@
         rMesh.castShadow = true;
         bGroup.add(rMesh);
       }
+      if (deadWinGeos.length > 0) {
+        bGroup.add(new THREE.Mesh(mergeGeometries(deadWinGeos, false), matWindowDead));
+      }
       if (warmWinGeos.length > 0) {
-        bGroup.add(new THREE.Mesh(mergeGeometries(warmWinGeos, false), matWindowWarm));
+        bGroup.add(new THREE.Mesh(mergeGeometries(warmWinGeos, false), matFacadeWarm));
       }
       if (cyanWinGeos.length > 0) {
-        bGroup.add(new THREE.Mesh(mergeGeometries(cyanWinGeos, false), matWindowCyan));
+        bGroup.add(new THREE.Mesh(mergeGeometries(cyanWinGeos, false), matFacadeCold));
       }
 
       // Rooftop Communications Mast & Red Warning Beacon
@@ -3511,7 +3763,7 @@
     // =========================================================================
 
     // 1. ATMOSPHERIC STEAM VENT PARTICLES (Warm steam rising from manholes into cold dawn air)
-    const steamParticleCount = 85;
+    const steamParticleCount = 64;
     const steamGeo = new THREE.BufferGeometry();
     const steamPositions = new Float32Array(steamParticleCount * 3);
     const steamOrigins = [
@@ -3528,13 +3780,13 @@
     }
     steamGeo.setAttribute('position', new THREE.BufferAttribute(steamPositions, 3));
     const steamMat = new THREE.PointsMaterial({
-      map: softDot,
-      color: 0xe2e8f0,
-      size: 0.95,
+      map: texSteamWisp,
+      color: 0x8b96a0,
+      size: 1.05,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.17,
       depthWrite: false,
-      blending: THREE.AdditiveBlending
+      blending: THREE.NormalBlending
     });
     const steamSystem = new THREE.Points(steamGeo, steamMat);
     scene.add(steamSystem);
@@ -5621,6 +5873,56 @@
     createMesh(new THREE.BoxGeometry(34, 12, 3.5), matBrutalist, -25, 6, 92, true, true);
     createMesh(new THREE.BoxGeometry(34, 12, 3.5), matBrutalist, 25, 6, 92, true, true);
     createMesh(new THREE.BoxGeometry(14, 10, 1.2), matRustMetal, 0, 5, 92, true, true);
+
+    // Gate 8 blast door detail. The recessed rust slab read as a blank wall
+    // from the avenue; ribs, cross beams, rivets, hazard chevrons and warning
+    // lamps give the north boundary a defensive, lived-in silhouette.
+    const gateGroup = new THREE.Group();
+    scene.add(gateGroup);
+    const gateFaceZ = 91.30;
+
+    for (let i = -3; i <= 3; i++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.24, 9.4, 0.30), matDarkMetal);
+      rib.position.set(i * 1.75, 5.0, gateFaceZ);
+      rib.castShadow = true;
+      gateGroup.add(rib);
+
+      [-1.9, 1.6, 5.2, 8.4].forEach(y => {
+        const rivet = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.13), matRustMetal);
+        rivet.position.set(i * 1.75, y, gateFaceZ - 0.16);
+        gateGroup.add(rivet);
+      });
+    }
+
+    [2.4, 5.2, 8.0].forEach(y => {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.26, 0.28), matDarkMetal);
+      beam.position.set(0, y, gateFaceZ - 0.10);
+      beam.castShadow = true;
+      gateGroup.add(beam);
+    });
+
+    const chevron = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.55, 0.10), matBarrier);
+    chevron.position.set(0, 0.86, gateFaceZ - 0.14);
+    gateGroup.add(chevron);
+
+    const gatePlate = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.95, 0.10), matDarkMetal);
+    gatePlate.position.set(0, 9.15, gateFaceZ - 0.16);
+    gateGroup.add(gatePlate);
+
+    [-1, 1].forEach(sx => {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), matTaillight);
+      lamp.position.set(sx * 1.05, 8.55, gateFaceZ - 0.22);
+      gateGroup.add(lamp);
+    });
+
+    [-39, -25, -11, 11, 25, 39].forEach(bx => {
+      const buttress = new THREE.Mesh(new THREE.BoxGeometry(1.0, 12.0, 1.3), matConcretePier);
+      buttress.position.set(bx, 6, 89.9);
+      buttress.castShadow = true;
+      gateGroup.add(buttress);
+    });
+
+    flattenStaticGroup(gateGroup);
 
     // =========================================================================
     // 8B. POST-APOCALYPTIC ANIMALS (CROWS, STRAY DOG, SEWER RATS)
