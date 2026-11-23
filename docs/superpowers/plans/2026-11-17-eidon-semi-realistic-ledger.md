@@ -174,3 +174,36 @@ Verification after round 4 (pump harness, file deleted afterwards):
 
 Still open: the operating blocks are legible but subtle from the far end of the
 avenue, and the rooftop water tanks still catch a hard specular from the sun.
+
+## Round 5 - hand-dressed district & moving atmosphere (Nov 23)
+
+Brief: "Lanjut supaya lebih hidup dunianya dan lebih bagus tidak seperti robot
+dan AI." Round 4 fixed the palette; the street still felt like a clean layout.
+This pass adds hand-placed grime and three moving light/atmosphere cues.
+
+| Robotic tell | Change |
+|--------------|--------|
+| Giant billboards were flat black slabs | `texBillboardAd`: sun-bleached paper, torn transparent holes exposing the frame, seam, soot streaks and graffiti. The mid-avenue board now faces the approach instead of showing its back |
+| Building faces had no human marks | Three decal sheets (poster, spray tag, quarantine notice) placed crooked on shutters, side walls and gate; `polygonOffset` stops z-fighting. The two street-facing decals sit at x = +/-13.78, clear of the shutter plane at +/-13.92 |
+| Every awning was a solid rectangle | Procedural faded-stripe canvas in three muted colourways, sagging cloth with a displaced outer edge, plus a ragged hanging valance on the street lip |
+| Nothing crossed the canyon | Two sagging laundry lines with five cloth pieces each, `flattenStaticGroup` |
+| Tower bases met the road in a clean line | Four rubble-and-dry-weed clusters merged into static geometry |
+| The north gate was inert | Gate 8 searchlight: slow yaw sweep, slight pitch, warm point light with occasional dropout, soft glow sprite, and a static mast/arm so the housing is bolted down |
+| Fire barrels had flame but no exhaust | 60 wisp-mask particles over the three barrels, normal blending, grey 0x8f8e88, rising and recycling at 5.5 m |
+
+Verification after round 5 (pump harness, file deleted afterwards):
+
+- `node --check` exit 0, console errors `[]`.
+- 3 camera modes, 4 terminal dossiers, 3 terminal tabs, shard pickup works,
+  12 NPCs, 5 memory shards.
+- **12.9-13.2 ms/frame** steady over repeated 90-frame pumps at 800x600,
+  1139 meshes (was 1113; +26 from decals, awnings, laundry, rubble, light rig,
+  mast and smoke).
+- Captures `r5f_avenue`, `r5f_awning`, `r5f_awning_right`, `r5e_gate`,
+  `r5e_billboard` confirm the striped awnings, readable poster, anchored
+  searchlight and no white cotton-ball puffs.
+
+Still open: the rusted shutter texture repeats at storefront scale and reads as
+large orange blotches from the far sidewalk; the back of the mid-avenue
+billboard is still a plain dark panel for anyone walking south.
+

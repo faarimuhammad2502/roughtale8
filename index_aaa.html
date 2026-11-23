@@ -3185,6 +3185,67 @@
     buildDetailedRuinedSkyscraper(-46, 52, 22, 24, 46, false);
     buildDetailedRuinedSkyscraper(46, 52, 22, 24, 50, false);
 
+    // Dead advertising hoarding. The removed base64 atlas left these boards as
+    // flat black slabs, so paint a sun-bleached, torn poster instead. The holes
+    // are transparent and expose the steel frame behind.
+    const texBillboardAd = createProceduralTexture(512, 256, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#675f51';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(92,42,34,0.78)';
+      ctx.fillRect(0, 0, w, 92);
+      ctx.fillStyle = 'rgba(38,36,30,0.70)';
+      for (let i = 0; i < 4; i++) ctx.fillRect(24, 112 + i * 26, 190 + (i % 2) * 120, 9);
+      ctx.fillStyle = 'rgba(158,148,124,0.80)';
+      ctx.fillRect(300, 108, 176, 82);
+      ctx.fillStyle = 'rgba(46,42,35,0.70)';
+      ctx.fillRect(318, 126, 92, 10);
+      ctx.fillRect(318, 146, 132, 7);
+      ctx.fillRect(318, 162, 112, 7);
+      // Soot, bleached streaks and water damage running down the paper.
+      for (let i = 0; i < 30; i++) {
+        const x = (i * 97) % w;
+        ctx.fillStyle = 'rgba(226,218,196,' + (0.02 + (i % 5) * 0.012) + ')';
+        ctx.fillRect(x, 0, 2 + (i % 4) * 3, h);
+        ctx.fillStyle = 'rgba(18,17,14,' + (0.03 + (i % 3) * 0.015) + ')';
+        ctx.fillRect((x + 61) % w, 0, 1 + (i % 3) * 2, h);
+      }
+      ctx.fillStyle = 'rgba(18,17,14,0.30)';
+      ctx.fillRect(0, h - 46, w, 46);
+      ctx.fillStyle = 'rgba(20,18,15,0.22)';
+      ctx.fillRect(0, 0, 18, h);
+      ctx.fillRect(w - 20, 0, 20, h);
+      // Paper seam between two pasted sheets.
+      ctx.fillStyle = 'rgba(30,27,22,0.35)';
+      ctx.fillRect(250, 0, 3, h);
+      // Graffiti scrawl across the ad.
+      ctx.strokeStyle = 'rgba(54,49,40,0.52)';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(34, 190); ctx.lineTo(78, 172); ctx.lineTo(96, 196); ctx.lineTo(134, 168);
+      ctx.stroke();
+      // Irregular torn holes expose the steel frame behind the paper.
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.moveTo(8, 196); ctx.lineTo(34, 190); ctx.lineTo(48, 212); ctx.lineTo(36, 238);
+      ctx.lineTo(52, 256); ctx.lineTo(4, 256); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(112, 226); ctx.lineTo(134, 220); ctx.lineTo(150, 238); ctx.lineTo(138, 256);
+      ctx.lineTo(106, 256); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(352, 210); ctx.lineTo(374, 206); ctx.lineTo(382, 230); ctx.lineTo(366, 256);
+      ctx.lineTo(344, 256); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(478, 150); ctx.lineTo(510, 144); ctx.lineTo(512, 256); ctx.lineTo(486, 256);
+      ctx.lineTo(494, 214); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(454, 0); ctx.lineTo(512, 0); ctx.lineTo(512, 34); ctx.lineTo(472, 24); ctx.closePath(); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    });
+    texBillboardAd.colorSpace = THREE.SRGBColorSpace;
+    texBillboardAd.wrapS = texBillboardAd.wrapT = THREE.ClampToEdgeWrapping;
+
     function createOverheadBillboard(x, y, z, rotY, textureKey) {
       const bGroup = new THREE.Group();
       bGroup.position.set(x, y, z);
@@ -3215,7 +3276,10 @@
       const b64Tex = loadB64Texture(textureKey);
       const postMat = b64Tex
         ? new THREE.MeshStandardMaterial({ map: b64Tex, roughness: 0.6 })
-        : new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+        : new THREE.MeshStandardMaterial({
+            map: texBillboardAd, color: 0xb0b0b0, roughness: 0.95, metalness: 0.0,
+            transparent: true, alphaTest: 0.08, side: THREE.DoubleSide
+          });
 
       const poster = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 5.2), postMat);
       poster.position.z = 0.22;
@@ -3225,7 +3289,7 @@
       addSolidCollider(x + 8.8, z, 0.35, 0.35, 0, y, false);
     }
     createOverheadBillboard(0, 10.5, -60, 0, 'city.jpg');
-    createOverheadBillboard(0, 11.5, 32, Math.PI, 'ruins.jpg');
+    createOverheadBillboard(0, 11.5, 32, 0, 'ruins.jpg');
 
     // =========================================================================
     // 6. NEXT-GEN SCULPTED 3D VEHICLES (FENDER ARCHES, INTERIOR SEATS & RIMS)
@@ -3849,6 +3913,289 @@
     }
     const neonSign1 = createNeonSign(-13.8, 5.2, -48, Math.PI / 2, "KAMI CORP", matHoloBlue);
     const neonSign2 = createNeonSign(13.8, 5.5, 30, -Math.PI / 2, "SECTOR 08 APOTHECARY", matNeonAmber);
+
+    // =========================================================================
+    // 3C. DISTRICT DRESSING: by-hand grime that the procedural grid cannot give
+    // =========================================================================
+
+    // Faded wall decals: torn posters, spray tags and quarantine notices. These
+    // are deliberately imperfect (crooked, half destroyed) so the facades stop
+    // reading as generated panels.
+    function makeDecalTexture(kind) {
+      const tex = createProceduralTexture(256, 128, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        if (kind === 'poster') {
+          ctx.fillStyle = 'rgba(188,174,142,0.80)';
+          ctx.fillRect(14, 10, 228, 108);
+          ctx.fillStyle = 'rgba(44,39,32,0.50)';
+          for (let i = 0; i < 6; i++) ctx.fillRect(30, 26 + i * 13, 110 + (i % 3) * 32, 4);
+          ctx.fillStyle = 'rgba(126,48,38,0.55)';
+          ctx.fillRect(186, 22, 38, 50);
+          ctx.strokeStyle = 'rgba(30,26,22,0.45)';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(14, 10, 228, 108);
+          ctx.clearRect(204, 92, 40, 28);
+        } else if (kind === 'tag') {
+          ctx.strokeStyle = 'rgba(142,54,44,0.70)';
+          ctx.lineWidth = 9;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(18, 92); ctx.lineTo(56, 32); ctx.lineTo(84, 90);
+          ctx.moveTo(68, 58); ctx.lineTo(110, 20); ctx.lineTo(132, 92);
+          ctx.moveTo(118, 96); ctx.lineTo(168, 38); ctx.lineTo(210, 88);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(196,190,176,0.30)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(26, 102); ctx.lineTo(214, 42);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = 'rgba(184,168,120,0.85)';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = 'rgba(56,44,22,0.80)';
+          for (let x = -128; x < 256; x += 26) {
+            ctx.save(); ctx.translate(x, 6); ctx.rotate(-0.4); ctx.fillRect(0, 0, 13, 38); ctx.restore();
+            ctx.save(); ctx.translate(x, 92); ctx.rotate(-0.4); ctx.fillRect(0, 0, 13, 38); ctx.restore();
+          }
+          ctx.fillStyle = 'rgba(42,36,26,0.90)';
+          ctx.fillRect(114, 36, 28, 56);
+          ctx.fillRect(92, 56, 72, 16);
+        }
+      });
+      tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function decalMaterial(kind) {
+      return new THREE.MeshStandardMaterial({
+        map: makeDecalTexture(kind), transparent: true, roughness: 0.95, metalness: 0.0,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide
+      });
+    }
+    const matDecalPoster = decalMaterial('poster');
+    const matDecalTag = decalMaterial('tag');
+    const matDecalQuarantine = decalMaterial('quarantine');
+
+    [
+      { mat: matDecalPoster, w: 2.4, h: 1.5, x: -13.78, y: 2.5, z: -30, r: Math.PI / 2, t: 0.03 },
+      { mat: matDecalTag, w: 3.4, h: 1.7, x: 13.78, y: 2.2, z: -20, r: -Math.PI / 2, t: -0.05 },
+      { mat: matDecalTag, w: 3.0, h: 1.5, x: -20, y: 2.9, z: -14.94, r: 0, t: 0.04 },
+      { mat: matDecalPoster, w: 2.2, h: 1.4, x: 20, y: 3.0, z: 24.94, r: Math.PI, t: -0.03 },
+      { mat: matDecalQuarantine, w: 2.6, h: 1.3, x: 0, y: 6.5, z: 91.30, r: Math.PI, t: 0 }
+    ].forEach(({ mat, w, h, x, y, z, r, t }) => {
+      const decal = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      decal.position.set(x, y, z);
+      decal.rotation.set(0, r, t);
+      scene.add(decal);
+    });
+
+    // Faded striped canvas. A solid colour read as a flat slab from below; the
+    // stripe and grime pass makes the torn awnings read as fabric at a glance.
+    function makeAwningStripe(base, stripe) {
+      const tex = createProceduralTexture(256, 128, (ctx, w, h) => {
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = stripe;
+        for (let x = 0; x < w; x += 44) ctx.fillRect(x, 0, 22, h);
+        for (let i = 0; i < 26; i++) {
+          const x = (i * 53) % w;
+          ctx.fillStyle = 'rgba(22,20,17,' + (0.04 + (i % 4) * 0.02) + ')';
+          ctx.fillRect(x, 0, 2 + (i % 3), h);
+        }
+        ctx.fillStyle = 'rgba(20,18,15,0.26)';
+        ctx.fillRect(0, h - 22, w, 22);
+        ctx.fillStyle = 'rgba(210,204,186,0.06)';
+        ctx.fillRect(0, 6, w, 10);
+      });
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    const matAwningCanvas = [
+      new THREE.MeshStandardMaterial({ map: makeAwningStripe('#6a5840', '#9d9078'), roughness: 0.95, metalness: 0.0, emissive: 0x0b0a08, emissiveIntensity: 0.5, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ map: makeAwningStripe('#3e4d54', '#8c8d84'), roughness: 0.95, metalness: 0.0, emissive: 0x080b0d, emissiveIntensity: 0.5, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ map: makeAwningStripe('#573d38', '#96897a'), roughness: 0.95, metalness: 0.0, emissive: 0x0c0908, emissiveIntensity: 0.5, side: THREE.DoubleSide })
+    ];
+
+    function addTornAwning(x, y, z, outward, width, mat) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+
+      const geo = new THREE.PlaneGeometry(1.8, width, 3, 7);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getX(i) > 0.50) {
+          pos.setY(i, pos.getY(i) + (Math.sin(i * 12.9) * 0.30));
+        }
+      }
+      geo.computeVertexNormals();
+
+      const cloth = new THREE.Mesh(geo, mat);
+      cloth.rotation.x = -Math.PI / 2;
+      cloth.rotation.z = outward * -0.21;
+      cloth.position.set(outward * 0.9, 0, 0);
+      g.add(cloth);
+
+      // Ragged hanging valance along the street-facing lip. Without this the
+      // awning reads as a flat slab from below.
+      const valGeo = new THREE.PlaneGeometry(width, 0.46, 7, 1);
+      const vpos = valGeo.attributes.position;
+      for (let i = 0; i < vpos.count; i++) {
+        if (vpos.getY(i) < 0) vpos.setY(i, vpos.getY(i) + Math.sin(i * 7.3) * 0.13);
+      }
+      valGeo.computeVertexNormals();
+      const valance = new THREE.Mesh(valGeo, mat);
+      valance.rotation.y = Math.PI / 2;
+      valance.position.set(outward * 1.80, -0.24, 0);
+      g.add(valance);
+
+      [-1, 1].forEach((s) => {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.95, 6), matDarkMetal);
+        rod.rotation.z = Math.PI / 2 - outward * 0.17;
+        rod.position.set(outward * 0.9, -0.12, s * (width / 2 - 0.25));
+        g.add(rod);
+      });
+
+      scene.add(g);
+      flattenStaticGroup(g);
+    }
+    addTornAwning(-13.9, 3.55, -27, 1, 5.2, matAwningCanvas[0]);
+    addTornAwning(13.9, 3.70, 30, -1, 5.6, matAwningCanvas[1]);
+    addTornAwning(-13.9, 3.45, 62, 1, 4.6, matAwningCanvas[2]);
+
+    // Sagging laundry lines strung between the canyon walls.
+    function addLaundryLine(z, y) {
+      const g = new THREE.Group();
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-13.6, y, z),
+        new THREE.Vector3(0, y - 0.8, z + 0.7),
+        new THREE.Vector3(13.6, y + 0.15, z)
+      ]);
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.018, 4, false), matDarkMetal));
+
+      for (let i = 1; i <= 5; i++) {
+        const t = i / 6;
+        const p = curve.getPoint(t);
+        const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.8), matCanvasTent);
+        cloth.position.set(p.x, p.y - 0.42, p.z);
+        cloth.rotation.y = Math.PI / 2 + (i % 2 ? 0.22 : -0.18);
+        cloth.rotation.z = (i % 2 ? 0.06 : -0.05);
+        g.add(cloth);
+      }
+
+      scene.add(g);
+      flattenStaticGroup(g);
+    }
+    addLaundryLine(-36, 6.1);
+    addLaundryLine(56, 6.4);
+
+    // Rubble and dry weeds at the tower bases. Perfect concrete meets ground
+    // nowhere in a dead city.
+    const matDryWeed = new THREE.MeshStandardMaterial({
+      color: 0x3a402f, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide
+    });
+
+    function addBaseRubble(x, z, spread, seed) {
+      const g = new THREE.Group();
+      g.position.set(x, getSurfaceElevationAt(x, z), z);
+      const rnd = (n) => Math.sin(seed * 91.7 + n * 47.3) * 0.5 + 0.5;
+
+      for (let i = 0; i < 6; i++) {
+        const s = 0.20 + rnd(i) * 0.42;
+        const chunk = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.6, s * 1.2), matRubble);
+        chunk.position.set((rnd(i + 9) - 0.5) * spread, s * 0.30, (rnd(i + 3) - 0.5) * spread);
+        chunk.rotation.set(rnd(i) * 0.6, rnd(i + 4) * 3, rnd(i + 6) * 0.5);
+        chunk.castShadow = true;
+        g.add(chunk);
+      }
+
+      for (let i = 0; i < 5; i++) {
+        const blade = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.78), matDryWeed);
+        blade.position.set((rnd(i + 12) - 0.5) * spread, 0.38, (rnd(i + 15) - 0.5) * spread);
+        blade.rotation.y = rnd(i + 2) * Math.PI;
+        blade.rotation.z = (rnd(i + 7) - 0.5) * 0.30;
+        g.add(blade);
+      }
+
+      scene.add(g);
+      flattenStaticGroup(g);
+    }
+    addBaseRubble(-14.4, -36, 2.6, 1.7);
+    addBaseRubble(14.4, -12, 2.8, 4.2);
+    addBaseRubble(-14.4, 40, 2.4, 7.9);
+    addBaseRubble(14.4, 60, 2.8, 11.3);
+
+    // Gate 8 searchlight. A slow sweep over the north perimeter gives the
+    // district a sign that somebody is still on watch.
+    const gateSearchPivot = new THREE.Group();
+    gateSearchPivot.position.set(0, 13.0, 89.2);
+    scene.add(gateSearchPivot);
+
+    const searchHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.38, 0.95, 10), matDarkMetal);
+    searchHousing.rotation.x = Math.PI / 2;
+    gateSearchPivot.add(searchHousing);
+
+    const searchBeamGeo = new THREE.ConeGeometry(1.6, 14, 18, 1, true);
+    searchBeamGeo.translate(0, -7, 0);
+    const searchBeamMat = new THREE.MeshBasicMaterial({
+      color: 0xffe2a8, transparent: true, opacity: 0.030,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    });
+    const searchBeam = new THREE.Mesh(searchBeamGeo, searchBeamMat);
+    searchBeam.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, -1, 0),
+      new THREE.Vector3(0, -0.42, -1).normalize()
+    );
+    gateSearchPivot.add(searchBeam);
+
+    const searchGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softDot, color: 0xffe2a8, transparent: true, opacity: 0.70,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    searchGlow.scale.set(1.9, 1.9, 1);
+    gateSearchPivot.add(searchGlow);
+
+    const gateSearchLight = new THREE.PointLight(0xffe2a8, 1.3, 15);
+    gateSearchLight.position.copy(gateSearchPivot.position);
+    scene.add(gateSearchLight);
+
+    // Static mast and arm so the lamp is bolted to the gate instead of floating.
+    const searchMast = new THREE.Group();
+    const mastPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 3.2, 8), matDarkMetal);
+    mastPost.position.set(0, 11.55, 91.15);
+    searchMast.add(mastPost);
+    const mastArm = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 2.0, 8), matDarkMetal);
+    mastArm.rotation.x = Math.PI / 2;
+    mastArm.position.set(0, 12.92, 90.2);
+    searchMast.add(mastArm);
+    const mastPlate = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.28, 0.55), matDarkMetal);
+    mastPlate.position.set(0, 10.02, 91.1);
+    searchMast.add(mastPlate);
+    scene.add(searchMast);
+    flattenStaticGroup(searchMast);
+
+    // Slow smoke columns over the three fire barrels. The old "cotton ball"
+    // problem came from additive white dots, so this uses the wisp mask with
+    // normal blending and low opacity.
+    const barrelSmokeOrigins = [[-8.6, 1.5, -44], [8.6, 1.5, 22], [-8.6, 1.5, -6]];
+    const barrelSmokeCount = 60;
+    const barrelSmokeGeo = new THREE.BufferGeometry();
+    const barrelSmokePos = new Float32Array(barrelSmokeCount * 3);
+    for (let i = 0; i < barrelSmokeCount; i++) {
+      const o = barrelSmokeOrigins[i % barrelSmokeOrigins.length];
+      barrelSmokePos[i * 3] = o[0] + (Math.random() - 0.5) * 0.5;
+      barrelSmokePos[i * 3 + 1] = o[1] + Math.random() * 3.2;
+      barrelSmokePos[i * 3 + 2] = o[2] + (Math.random() - 0.5) * 0.5;
+    }
+    barrelSmokeGeo.setAttribute('position', new THREE.BufferAttribute(barrelSmokePos, 3));
+    const barrelSmokeSystem = new THREE.Points(barrelSmokeGeo, new THREE.PointsMaterial({
+      map: texSteamWisp, color: 0x8f8e88, size: 1.65,
+      transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.NormalBlending
+    }));
+    scene.add(barrelSmokeSystem);
+
 
     // 4. FLOATING KAMI PLASMA ORBITAL PARTICLES AT MONOLITH SUMMIT (Around Apex y = 14.8, z = 4.0)
     const plasmaCount = 48;
@@ -7622,6 +7969,28 @@
         }
       }
       steamGeo.attributes.position.needsUpdate = true;
+
+      // Gate 8 searchlight sweep. Slow and irregular enough that the eye reads
+      // it as a guard on watch rather than a looping prop.
+      gateSearchPivot.rotation.y = Math.sin(time * 0.22) * 0.62;
+      gateSearchPivot.rotation.x = Math.sin(time * 0.13 + 1.1) * 0.06;
+      gateSearchLight.intensity = 1.05 + Math.sin(time * 2.6) * 0.16 + (Math.random() > 0.985 ? -0.45 : 0);
+      searchGlow.material.opacity = 0.55 + Math.sin(time * 5.3) * 0.12;
+
+      // Fire-barrel smoke drifts up and sideways, then recycles at the barrel.
+      const bPos = barrelSmokeGeo.attributes.position.array;
+      for (let i = 0; i < barrelSmokeCount; i++) {
+        bPos[i * 3 + 1] += delta * (0.40 + (i % 5) * 0.055);
+        bPos[i * 3] += Math.sin(time * 0.65 + i * 1.73) * delta * 0.12;
+        bPos[i * 3 + 2] += Math.cos(time * 0.51 + i * 1.21) * delta * 0.07;
+        if (bPos[i * 3 + 1] > 5.5) {
+          const bo = barrelSmokeOrigins[i % barrelSmokeOrigins.length];
+          bPos[i * 3] = bo[0] + (Math.random() - 0.5) * 0.5;
+          bPos[i * 3 + 1] = bo[1];
+          bPos[i * 3 + 2] = bo[2] + (Math.random() - 0.5) * 0.5;
+        }
+      }
+      barrelSmokeGeo.attributes.position.needsUpdate = true;
 
       // Subtle Glitch Flicker on Sector 8 Neon Signs
       if (neonSign1) {
