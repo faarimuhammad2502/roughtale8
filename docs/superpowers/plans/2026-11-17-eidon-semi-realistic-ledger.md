@@ -207,3 +207,45 @@ Still open: the rusted shutter texture repeats at storefront scale and reads as
 large orange blotches from the far sidewalk; the back of the mid-avenue
 billboard is still a plain dark panel for anyone walking south.
 
+## Round 6 - survival vitals, menu recovery, material pass (Nov 24)
+
+Brief: finish the Priority 1 health loop and make every menu control usable
+after returning from a session.
+
+| Problem | Change |
+|---------|--------|
+| Eidon could stand inside KAMI forever | `PLAYER_MAX_HP = 100`, contact `-34`, i-frames 1.25 s, HUD states FINE / CAUTION / DANGER / SIGNAL LOST |
+| Death had no consequence | `CYCLE BROKEN` overlay (2.6 s) -> respawn at `(0, -44)` with full HP; shards and lore stay collected |
+| Menus did not pause the world | `animate()` freezes simulation while options, survival menu or the death screen is open; KAMI cannot damage during menus |
+| Title buttons looked dead after `Keluar` | `exitToMainMenu()` forced `start-overlay` to z-index 999999, covering options (10050) and archives (100); restored to 60 |
+| Options hotkeys contradicted the footer | digits 1-5 switch categories; Q exits, R resets, ESC closes; labels and footer match |
+
+Verification: real clicks on title options/archives, tabs, steppers and close
+buttons; KAMI contact 100 -> 66 -> 32 -> 0 -> overlay -> respawn; collected
+shard still owned after respawn; `node --check` exit 0; console errors `[]`.
+
+## Round 7 - rain-soaked grade (Nov 25)
+
+Brief: "masih belum puas, buat lebih mirip Resident Evil dan The Last of Us."
+Round 4-5 dressed the district; this pass changes how it is lit and read.
+
+| Stylised tell | Change |
+|---------------|--------|
+| Clear teal sky, strong sunrise, neon bleed | Fog `0x272d2b` @ 0.0145, exposure 1.00, weak warm sun 1.35, broad grey hemisphere, bloom 0.20 / threshold 0.92 |
+| Warm dawn dome behind a bright sun disc | Dome shifted to charcoal / slate / umber; sun sprite opacity 0.34 |
+| Saturated arcade colour | Grade pass desaturates 16%, cool shadows, muted highlights, stronger vignette 1.0, grain default 0.034 |
+| Windows read as a barcode of lit slits | Facade emissive 1.30 -> 0.62, warm panes 1.05 -> 0.52, cold 0.58 -> 0.28, car lamps dimmed |
+| Storefront shutters flickered white strips | Deleted the 3D corrugation ribs that aliased at street distance; slab is flat rust with a matte material |
+| No weather at all | One `LineSegments` rain system: 1500 drops in a 48x30x48 volume that follows Eidon, shader-recycled, 1 draw call |
+| Asphalt read as light grey concrete | Asphalt 0x63676a, wet lane 0x2a3034 / roughness 0.30 / metalness 0.32 |
+
+Verification: `node --check` exit 0, console errors `[]`, HP 100 at spawn,
+spawn `(0, -44)`, rain mesh present, screenshots reviewed at 600x430. FPS could
+not be sampled reliably this round because the desktop window was occluded and
+Chromium throttled rAF to ~1 Hz; the rain system is one draw call and no new
+lights or shadow casters were added.
+
+Still open: the wet-lane reflection does not yet mirror practicals; the
+streetlamp cone is still a hard-edged wedge up close.
+
+
