@@ -275,4 +275,16 @@ wreck at `(4.6, -23)`; the wet lane does not mirror practicals yet. C should
 replace the brittle `solidColliders.pop()` at line 9129 with an index-based
 removal and guard the fire-escape ladder height on short buildings.
 
+## Round 8 follow-up - C handoff fixes (Nov 26)
+
+| Risk | Change |
+|------|--------|
+| `solidColliders.pop()` could delete the wrong collider | Captured `sitiColliderStart` before `buildDetailedNpc` and used `splice(start, 1)` |
+| Short buildings could get a negative fire-escape ladder | `landings` clamped to >= 0; `ladderH` clamped to >= 0.6 and centered at `2 + ladderH / 2` |
+| SITI was easy to miss beside the wreck | Added a small emissive battery lantern at `(5.75, -27.1)`; no point light |
+
+Verification: `node --check` exit 0, console errors `[]`, HP 100, crossing toast
+fires, SITI bbox `minY 0.036 / maxY 0.674`, one lantern mesh, focused-tab
+sample 59.9 FPS at pixel ratio 1.25.
+
 

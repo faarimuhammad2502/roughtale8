@@ -5404,7 +5404,7 @@
       if (hasFireEscape) {
         const feX = streetFaceX + inwardSign * 0.95;
         const feGeos = [];
-        const landings = Math.min(5, Math.floor((Math.min(h, 26) - 6) / 3.2));
+        const landings = Math.max(0, Math.min(5, Math.floor((Math.min(h, 26) - 6) / 3.2)));
         for (let i = 0; i < landings; i++) {
           const fy = 5.2 + i * 3.2;
           const side = i % 2 === 0 ? -1 : 1;
@@ -5419,8 +5419,9 @@
           stair.translate(feX + inwardSign * 0.12, fy + 1.55, 0);
           feGeos.push(stair);
         }
-        const ladder = new THREE.BoxGeometry(0.1, Math.min(h, 22) - 4, 0.28);
-        ladder.translate(feX + inwardSign * 0.2, Math.min(h, 22) / 2, -2.2);
+        const ladderH = Math.max(0.6, Math.min(h, 22) - 4);
+        const ladder = new THREE.BoxGeometry(0.1, ladderH, 0.28);
+        ladder.translate(feX + inwardSign * 0.2, 2 + ladderH / 2, -2.2);
         feGeos.push(ladder);
         if (feGeos.length > 0) {
           const feMesh = new THREE.Mesh(mergeGeometries(feGeos, false), matDarkMetal);
@@ -9112,6 +9113,9 @@
     });
 
     // SITI: civilian down on the boulevard, fever, waiting on Maya.
+    // Capture the collider index so removing the standing collider cannot
+    // delete an unrelated one if the builder changes later.
+    const sitiColliderStart = solidColliders.length;
     buildDetailedNpc({
       name: 'SITI',
       role: 'Warga sipil // demam Siklus 8',
@@ -9126,7 +9130,7 @@
     });
     {
       const siti = npcs[npcs.length - 1];
-      solidColliders.pop();
+      solidColliders.splice(sitiColliderStart, 1);
       siti.lying = true;
       const floorY = getSurfaceElevationAt(5.2, -27.4);
       siti.group.rotation.set(-Math.PI / 2, 0.35, 0);
@@ -9153,6 +9157,16 @@
       blanket.rotation.x = 0.04;
       rig.chestNode.add(blanket);
       addSolidCollider(5.2, -27.4, 0.45, 0.95, 0.35, floorY + 0.4, false);
+
+      // Small battery lantern: a warm focal point without a point light.
+      const sitiLamp = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.055, 0.16, 8),
+        new THREE.MeshStandardMaterial({
+          color: 0xd9a441, emissive: 0xb26a1e, emissiveIntensity: 1.1, roughness: 0.6
+        })
+      );
+      sitiLamp.position.set(5.75, getSurfaceElevationAt(5.75, -27.1) + 0.08, -27.1);
+      scene.add(sitiLamp);
     }
 
     // TARIQ: Scavenger with Yellow Safety Hardhat, Headlamp & Giant Salvage Rig
