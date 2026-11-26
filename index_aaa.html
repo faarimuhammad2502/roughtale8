@@ -3416,8 +3416,17 @@
       ctx.scale(w / 512, h / 512);
       w = 512; h = 512;
       const sr = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-      ctx.fillStyle = '#202227';
+      ctx.fillStyle = '#8d8072';
       ctx.fillRect(0, 0, w, h);
+      for (let row = 0; row < h; row += 8) {
+        const offset = (row / 8) % 2 === 0 ? 0 : 11;
+        for (let col = -22; col < w; col += 22) {
+          const n = sr(row * 0.17 + col * 0.13);
+          const shade = 96 + Math.floor(n * 46);
+          ctx.fillStyle = 'rgb(' + (shade + 24) + ',' + (shade + 8) + ',' + (shade - 12) + ')';
+          ctx.fillRect(col + offset + 1, row + 1, 20, 6);
+        }
+      }
 
       // Horizontal floor slab joints & recessed shadow bands
       for (let y = 0; y < h; y += 64) {
@@ -3514,8 +3523,8 @@
       for (let i = 0; i < 16; i++) {
         const sx = (i * 33) % w;
         const grad = ctx.createLinearGradient(sx, 0, sx, h);
-        grad.addColorStop(0, 'rgba(4, 6, 10, 0.72)');
-        grad.addColorStop(1, 'rgba(4, 6, 10, 0.04)');
+        grad.addColorStop(0, 'rgba(62, 50, 38, 0.28)');
+        grad.addColorStop(1, 'rgba(62, 50, 38, 0.02)');
         ctx.fillStyle = grad;
         ctx.fillRect(sx, 0, 14, h);
       }
@@ -3523,9 +3532,9 @@
       // TLOU-grade grime pass. Drawn in 512-space and rasterised at 1024 so
       // the streaks, salt blooms and chipped slab corners survive up close.
       const dirt = ctx.createLinearGradient(0, h * 0.66, 0, h);
-      dirt.addColorStop(0, 'rgba(8,9,11,0)');
-      dirt.addColorStop(0.62, 'rgba(8,9,11,0.22)');
-      dirt.addColorStop(1, 'rgba(5,6,8,0.62)');
+      dirt.addColorStop(0, 'rgba(42,32,24,0)');
+      dirt.addColorStop(0.62, 'rgba(42,32,24,0.16)');
+      dirt.addColorStop(1, 'rgba(28,22,16,0.40)');
       ctx.fillStyle = dirt;
       ctx.fillRect(0, h * 0.66, w, h * 0.34);
 
@@ -3961,17 +3970,20 @@
       return new THREE.MeshStandardMaterial({
         ...pbrRust,
         color: baseHex,
-        roughness: 0.94,
-        metalness: 0.38,
+        roughness: 0.96,
+        metalness: 0.16,
         aoMapIntensity: 0.75,
         envMapIntensity: 0.35
       });
     }
 
+    const matWreckOxide = createWreckMaterial(0x8a4e32);
+    const matWreckCharcoal = createWreckMaterial(0x2a2e33);
     const matWreckOlive = createWreckMaterial(0x323a2d);
     const matWreckRustBrown = createWreckMaterial(0x5a3422);
     const matWreckSlate = createWreckMaterial(0x38414a);
     const matWreckFadedTeal = createWreckMaterial(0x28383e);
+    const matWreckBus = createWreckMaterial(0x6a5424);
 
     const matBrokenGlassMat = new THREE.MeshStandardMaterial({
       map: texBrokenGlass,
@@ -5324,6 +5336,30 @@
         });
       }
 
+      // Torn shop awnings on the street face, from the masonry-block reference.
+      [-d * 0.28, d * 0.22].forEach((az, ai) => {
+        const awning = new THREE.BoxGeometry(1.15, 0.06, d * 0.22);
+        awning.rotateZ(inwardSign * -0.22);
+        awning.translate(streetFaceX + inwardSign * 1.05, 3.15, az);
+        rustGeos.push(awning);
+        if (ai === 0) {
+          const torn = new THREE.BoxGeometry(0.35, 0.5, 0.04);
+          torn.translate(streetFaceX + inwardSign * 1.35, 2.7, az + d * 0.06);
+          rustGeos.push(torn);
+        }
+      });
+
+      // Hollow roof collapse on the far towers, from the rubble-field reference.
+      if (h > 40) {
+        for (let s = 0; s < 4; s++) {
+          const slab = new THREE.BoxGeometry(w * 0.42, 0.28, d * 0.34);
+          slab.rotateZ(inwardSign * (0.18 + s * 0.08));
+          slab.rotateY(s * 0.4);
+          slab.translate(inwardSign * (s - 1.5) * 1.4, h - 0.2 - s * 0.35, (s - 1.5) * 1.6);
+          concreteGeos.push(slab);
+        }
+      }
+
       const concreteMesh = new THREE.Mesh(mergeGeometries(concreteGeos, false), matConcretePier);
       concreteMesh.castShadow = true;
       concreteMesh.receiveShadow = true;
@@ -5366,22 +5402,26 @@
       bGroup.add(beacon);
 
       if (hasFireEscape) {
-        const feX = streetFaceX + inwardSign * 0.82;
+        const feX = streetFaceX + inwardSign * 0.95;
         const feGeos = [];
-        for (let fy = 6; fy < Math.min(h - 4, 24); fy += 5.5) {
-          const balcony = new THREE.BoxGeometry(0.95, 0.12, 3.2);
-          balcony.translate(feX, fy, 0);
+        const landings = Math.min(5, Math.floor((Math.min(h, 26) - 6) / 3.2));
+        for (let i = 0; i < landings; i++) {
+          const fy = 5.2 + i * 3.2;
+          const side = i % 2 === 0 ? -1 : 1;
+          const balcony = new THREE.BoxGeometry(0.85, 0.08, 2.4);
+          balcony.translate(feX, fy, side * 1.15);
           feGeos.push(balcony);
-
-          const rail = new THREE.BoxGeometry(0.06, 0.85, 3.2);
-          rail.translate(feX + inwardSign * 0.44, fy + 0.45, 0);
+          const rail = new THREE.BoxGeometry(0.05, 0.72, 2.4);
+          rail.translate(feX + inwardSign * 0.38, fy + 0.4, side * 1.15);
           feGeos.push(rail);
-
-          const ladder = new THREE.BoxGeometry(0.12, 5.4, 0.42);
-          ladder.rotateZ(0.12 * inwardSign);
-          ladder.translate(feX + inwardSign * 0.15, fy + 2.7, 0.95);
-          feGeos.push(ladder);
+          const stair = new THREE.BoxGeometry(0.08, 3.3, 0.55);
+          stair.rotateX(side * 0.55);
+          stair.translate(feX + inwardSign * 0.12, fy + 1.55, 0);
+          feGeos.push(stair);
         }
+        const ladder = new THREE.BoxGeometry(0.1, Math.min(h, 22) - 4, 0.28);
+        ladder.translate(feX + inwardSign * 0.2, Math.min(h, 22) / 2, -2.2);
+        feGeos.push(ladder);
         if (feGeos.length > 0) {
           const feMesh = new THREE.Mesh(mergeGeometries(feGeos, false), matDarkMetal);
           feMesh.castShadow = true;
@@ -5603,6 +5643,24 @@
       bevelSegments: 8
     };
 
+    // Boxy oxidized sedan from the street reference: upright glass, flat trunk, long hood.
+    const rustSedanShape = new THREE.Shape();
+    rustSedanShape.moveTo(-2.32, 0.30);
+    rustSedanShape.lineTo(-2.32, 0.82);
+    rustSedanShape.lineTo(-1.72, 0.90);
+    rustSedanShape.lineTo(-1.42, 1.26);
+    rustSedanShape.lineTo(0.15, 1.32);
+    rustSedanShape.lineTo(0.72, 0.84);
+    rustSedanShape.lineTo(2.05, 0.76);
+    rustSedanShape.lineTo(2.32, 0.40);
+    rustSedanShape.lineTo(-2.05, 0.30);
+    rustSedanShape.closePath();
+    const rustSedanBodyGeo = new THREE.ExtrudeGeometry(rustSedanShape, {
+      steps: 1, depth: 1.76, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 1
+    });
+    rustSedanBodyGeo.rotateY(-Math.PI / 2);
+    rustSedanBodyGeo.translate(0.88, 0, 0);
+
     const sedanBodyGeo = new THREE.ExtrudeGeometry(sedanShape, extrudeCarSettings);
     sedanBodyGeo.rotateY(-Math.PI / 2);
     sedanBodyGeo.translate(0.92, 0, 0);
@@ -5713,7 +5771,8 @@
       car.add(shadowPlane);
 
       const isSuv = (style === 'suv' || style === 'military');
-      const bodyMesh = new THREE.Mesh(isSuv ? suvBodyGeo : sedanBodyGeo, paintMat);
+      const bodyGeo = (style === 'sedan' && isDamaged) ? rustSedanBodyGeo : (isSuv ? suvBodyGeo : sedanBodyGeo);
+      const bodyMesh = new THREE.Mesh(bodyGeo, paintMat);
       if (isDamaged) {
         bodyMesh.rotation.z = x > 0 ? -0.045 : 0.045;
         bodyMesh.scale.y = 0.9;
@@ -6099,8 +6158,8 @@
       flattenStaticGroup(car);
     }
 
-    createSculptedVehicle(-4.2, -39, 0.36, 'sedan', matWreckRustBrown, true, false);
-    createSculptedVehicle(4.6, -23, -0.42, 'suv', matWreckOlive, true, false);
+    createSculptedVehicle(-4.2, -39, 0.36, 'sedan', matWreckOxide, true, false);
+    createSculptedVehicle(4.6, -23, -0.42, 'suv', matWreckCharcoal, true, false);
     createSculptedVehicle(-4.0, -3, 0.55, 'sedan', matWreckSlate, true, false);
     createSculptedVehicle(-3.8, 16, 0.18, 'suv', matWreckFadedTeal, true, false);
     createSculptedVehicle(4.8, 34, -0.22, 'suv', matWreckRustBrown, true, false);
@@ -6227,7 +6286,7 @@
       shadowPlane.position.y = 0.015;
       bus.add(shadowPlane);
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.45, 9.6), matBusYellow);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.45, 9.6), matWreckBus);
       body.position.y = 1.68;
       body.rotation.z = -0.02;
       body.castShadow = true;
@@ -6989,6 +7048,191 @@
     createFireBarrel(8.6, 22);
     createFireBarrel(-8.6, -6);
 
+    // =========================================================================
+    // 6C. QUARANTINE CHECKPOINT (south mouth of the promenade)
+    // Four barriers close the boulevard except for a 3.4 m gap. Everything the
+    // evacuees dropped - luggage, a stretcher, an overturned card table, a
+    // dead radio - is merged into a handful of draw calls. The tape texture is
+    // cloned so the ribbon can repeat without touching the barrier material.
+    // =========================================================================
+    // Bright barrier tape reads against the wet asphalt; the barrier hazard
+    // map is too dark at ribbon width.
+    const texTape = createProceduralTexture(128, 32, (ctx, w, h) => {
+      ctx.fillStyle = '#c9a24a';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#1b1a16';
+      for (let x = -h; x < w + h; x += 28) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0); ctx.lineTo(x + 12, 0);
+        ctx.lineTo(x - h + 12, h); ctx.lineTo(x - h, h);
+        ctx.closePath(); ctx.fill();
+      }
+    });
+    texTape.wrapS = texTape.wrapT = THREE.RepeatWrapping;
+    const matHazardTape = new THREE.MeshStandardMaterial({
+      map: texTape, side: THREE.DoubleSide, roughness: 0.92, metalness: 0.0,
+      emissive: 0x1a1206, emissiveIntensity: 0.45
+    });
+    const matPaper = new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: 1.0 });
+
+    const checkpointGroup = new THREE.Group();
+    scene.add(checkpointGroup);
+
+    // A sagging ribbon of tape between two anchors. Built as a strip so the
+    // stripe texture can follow the curve instead of stretching on a plane.
+    function addTapeRibbon(x0, x1, z, y0, y1, sag) {
+      const pts = [];
+      for (let i = 0; i <= 4; i++) {
+        const t = i / 4;
+        pts.push(new THREE.Vector3(
+          x0 + (x1 - x0) * t,
+          y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * sag,
+          z + Math.sin(t * Math.PI) * 0.10
+        ));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const segs = 14;
+      const pos = [], uv = [], idx = [];
+      for (let i = 0; i <= segs; i++) {
+        const p = curve.getPoint(i / segs);
+        pos.push(p.x, p.y + 0.075, p.z, p.x, p.y - 0.075, p.z);
+        const u = (i / segs) * (Math.abs(x1 - x0) / 0.55);
+        uv.push(u, 1, u, 0);
+        if (i < segs) {
+          const a = i * 2;
+          idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setIndex(idx);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.computeVertexNormals();
+      const ribbon = new THREE.Mesh(geo, matHazardTape);
+      ribbon.castShadow = true;
+      return ribbon;
+    }
+
+    // The barrier line itself (also registers its own solid colliders).
+    createJerseyBarrier(-5.60, -37.00, 0.04);
+    createJerseyBarrier(-3.05, -37.08, -0.02);
+    createJerseyBarrier(3.05, -37.08, 0.02);
+    createJerseyBarrier(5.60, -37.00, -0.04);
+
+    checkpointGroup.add(addTapeRibbon(-6.85, -1.72, -37.18, 1.12, 1.02, 0.30));
+    checkpointGroup.add(addTapeRibbon(1.72, 6.85, -37.18, 1.02, 1.12, 0.26));
+
+    // Luggage trail: three cases point toward the gap, two were dropped wide.
+    function addSuitcase(x, z, ry, mat, tipped) {
+      const s = new THREE.Group();
+      s.position.set(x, 0, z);
+      s.rotation.y = ry;
+      if (tipped) {
+        s.rotation.z = Math.PI / 2;
+        s.position.y = 0.26;
+      }
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.70, 0.25), mat);
+      body.position.y = 0.35;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      s.add(body);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.10, 0.017, 5, 10, Math.PI), matChrome);
+      handle.position.y = 0.72;
+      handle.rotation.z = Math.PI;
+      s.add(handle);
+      checkpointGroup.add(s);
+    }
+    addSuitcase(-1.30, -39.60, 0.5, matCarCrimson, false);
+    addSuitcase(0.55, -40.20, -0.7, matCarWhite, true);
+    addSuitcase(2.05, -38.35, 1.1, matCarOlive, false);
+    addSuitcase(-2.60, -39.05, -0.2, matRustMetal, true);
+    addSuitcase(6.90, -39.70, 0.9, matCarWhite, false);
+
+    // Field stretcher abandoned along the left barrier, canvas still taut.
+    const stretcher = new THREE.Group();
+    stretcher.position.set(-7.55, 0, -39.35);
+    stretcher.rotation.y = -0.16;
+    [-0.30, 0.30].forEach((sx) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.05, 8), matChrome);
+      pole.rotation.x = Math.PI / 2;
+      pole.position.set(sx, 0.13, 0);
+      stretcher.add(pole);
+    });
+    const canvasBed = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.045, 1.85), matCanvasTent);
+    canvasBed.position.y = 0.16;
+    canvasBed.receiveShadow = true;
+    stretcher.add(canvasBed);
+    checkpointGroup.add(stretcher);
+
+    // Overturned folding table and the radio nobody answered.
+    const table = new THREE.Group();
+    table.position.set(6.55, 0.36, -38.55);
+    table.rotation.set(0, -0.38, Math.PI / 2);
+    const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.055, 0.72), matRustMetal);
+    tableTop.castShadow = true;
+    table.add(tableTop);
+    [[-0.56, -0.28], [0.56, -0.28], [-0.56, 0.28], [0.56, 0.28]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.72, 6), matChrome);
+      leg.position.set(lx, -0.37, lz);
+      table.add(leg);
+    });
+    checkpointGroup.add(table);
+
+    const radio = new THREE.Group();
+    radio.position.set(5.55, 0.09, -39.55);
+    radio.rotation.y = 0.45;
+    const radioBody = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.19, 0.14), matDarkMetal);
+    radio.add(radioBody);
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.52, 4), matChrome);
+    antenna.position.set(0.14, 0.34, 0);
+    antenna.rotation.z = 0.22;
+    radio.add(antenna);
+    const dial = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.035, 0.005), matWindowWarm);
+    dial.position.set(-0.08, 0.01, 0.073);
+    radio.add(dial);
+    checkpointGroup.add(radio);
+
+    // Spilled paperwork and two rusted drums at the shoulder.
+    for (let i = 0; i < 7; i++) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.005, 0.19), matPaper);
+      p.position.set(-3.8 + (i * 1.37) % 8.6, 0.014, -38.2 - (i % 3) * 0.55);
+      p.rotation.y = i * 1.31;
+      p.receiveShadow = true;
+      checkpointGroup.add(p);
+    }
+    const drumA = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.86, 12), matRustMetal);
+    drumA.position.set(-8.05, 0.43, -38.35);
+    drumA.castShadow = true;
+    checkpointGroup.add(drumA);
+    const drumB = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.86, 12), matRustMetal);
+    drumB.position.set(7.85, 0.34, -37.65);
+    drumB.rotation.z = Math.PI / 2;
+    drumB.castShadow = true;
+    checkpointGroup.add(drumB);
+
+    // Painted quarantine notice just past the gap.
+    const groundStencil = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.35), matDecalQuarantine);
+    groundStencil.rotation.x = -Math.PI / 2;
+    groundStencil.position.set(0, 0.045, -35.6);
+    scene.add(groundStencil);
+
+    flattenStaticGroup(checkpointGroup);
+
+    npcs.push({
+      name: 'RADIO POS KARANTINA',
+      role: 'Transmisi terakhir // tidak dijawab',
+      tag: 'LOG EVAKUASI',
+      isTerminal: true,
+      dialogue: `// RADIO POS SELATAN — SIARAN TERPUTUS //\n"Pos karantina Selatan kepada siapa pun yang masih di boulevard. Celah di antara barikade masih terbuka, lebarnya cukup untuk satu orang. Jangan menumpuk di pita kuning.\n\nKami tidak menerima jawaban dari Sektor 7 sejak fajar. Jika radio ini masih menyala, jangan menunggu giliran. Lewati celah, lalu cari serpihan memori sebelum frekuensi kota menghapus apa yang tersisa."`,
+      pos: new THREE.Vector3(5.55, 1.0, -39.55),
+      baseZ: -39.55,
+      baseRotY: 0.45,
+      patrolRange: 0,
+      patrolDir: 0,
+      group: checkpointGroup,
+      rig: null
+    });
+
     // Shared Human Facial & Eye Materials
     const matEyeWhite = new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.45 });
     const matEyeIris = new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.15 });
@@ -7098,22 +7342,27 @@
       }
     }
 
-    const texClothWeave = createProceduralTexture(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#ffffff';
+    const texClothWeave = createProceduralTexture(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#f2f2f2';
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(0,0,0,0.07)';
+      ctx.fillStyle = 'rgba(0,0,0,0.06)';
       for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
       ctx.fillStyle = 'rgba(255,255,255,0.05)';
       for (let x = 0; x < w; x += 4) ctx.fillRect(x, 0, 1, h);
-      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.5, 0);
-      ctx.lineTo(w * 0.5, h);
-      ctx.stroke();
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(w * 0.48, 0, 3, h);
+      ctx.fillRect(0, h * 0.62, w, 2);
+      const hem = ctx.createLinearGradient(0, h * 0.55, 0, h);
+      hem.addColorStop(0, 'rgba(40,28,18,0)');
+      hem.addColorStop(1, 'rgba(40,28,18,0.45)');
+      ctx.fillStyle = hem;
+      ctx.fillRect(0, h * 0.55, w, h * 0.45);
+      ctx.fillStyle = 'rgba(70,60,48,0.18)';
+      ctx.fillRect(w * 0.08, h * 0.22, w * 0.22, h * 0.16);
+      ctx.fillRect(w * 0.62, h * 0.7, w * 0.24, h * 0.12);
     });
     texClothWeave.wrapS = texClothWeave.wrapT = THREE.RepeatWrapping;
-    texClothWeave.repeat.set(3, 3);
+    texClothWeave.repeat.set(2, 2);
 
     const texSkinGrain = createProceduralTexture(128, 128, (ctx, w, h) => {
       ctx.fillStyle = '#ffffff';
@@ -7126,6 +7375,17 @@
     });
     texSkinGrain.wrapS = texSkinGrain.wrapT = THREE.RepeatWrapping;
     texSkinGrain.repeat.set(2, 2);
+
+    const texHair = createProceduralTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#c8c8c8';
+      ctx.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 3) {
+        ctx.fillStyle = x % 6 === 0 ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.12)';
+        ctx.fillRect(x, 0, 1, h);
+      }
+    });
+    texHair.wrapS = texHair.wrapT = THREE.RepeatWrapping;
+    texHair.repeat.set(4, 2);
 
     /**
      * Next-Gen Sculpted 3D Human Character Rig for ROUGHTALE8:
@@ -7206,7 +7466,10 @@
         color: skinHex, roughness: 0.62, metalness: 0.02,
         map: texSkinGrain, bumpMap: texSkinGrain, bumpScale: 0.012
       });
-      const matHair = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.88, metalness: 0.02 });
+      const matHair = new THREE.MeshStandardMaterial({
+        color: hairHex, roughness: 0.9, metalness: 0.02,
+        map: texHair, bumpMap: texHair, bumpScale: 0.02
+      });
       const matOuter = new THREE.MeshStandardMaterial({
         color: outerHex, roughness: 0.84, metalness: 0.04, side: THREE.DoubleSide,
         map: texClothWeave, bumpMap: texClothWeave, bumpScale: 0.02
@@ -8848,6 +9111,50 @@
       outerHex: 0x0f766e, innerHex: 0x115e59, pantsHex: 0x0f766e, coatLength: 'none'
     });
 
+    // SITI: civilian down on the boulevard, fever, waiting on Maya.
+    buildDetailedNpc({
+      name: 'SITI',
+      role: 'Warga sipil // demam Siklus 8',
+      tag: 'BUTUH PERAWATAN',
+      dialogue: '"Jangan dipaksa berdiri. Sejak fajar kepalanya panas dan napasnya pendek. Maya bilang ini bukan luka biasa — frekuensi kota.\n\nKalau kamu masih punya tangan yang hangat... jangan pergi dulu. Air, atau kain bersih. Aku tidak bisa sampai ke tenda sendiri."',
+      x: 5.2, z: -27.4, rotY: 0.6,
+      archetype: 'standard', isFemale: true, heightScale: 0.92,
+      hairStyle: 'bob', hairHex: 0x1a1412,
+      skinHex: 0xc9846a,
+      outerHex: 0x8d8a82, innerHex: 0x6e4a3a, pantsHex: 0x2a3138,
+      coatLength: 'none'
+    });
+    {
+      const siti = npcs[npcs.length - 1];
+      solidColliders.pop();
+      siti.lying = true;
+      const floorY = getSurfaceElevationAt(5.2, -27.4);
+      siti.group.rotation.set(-Math.PI / 2, 0.35, 0);
+      siti.group.position.y = floorY + 0.38;
+      siti.pos.set(5.2, floorY + 0.45, -27.4);
+      const rig = siti.rig;
+      rig.legL.hipPivot.rotation.x = 0.22;
+      rig.legR.hipPivot.rotation.x = 0.16;
+      rig.legL.kneePivot.rotation.x = 0.48;
+      rig.legR.kneePivot.rotation.x = 0.36;
+      rig.armL.shoulderPivot.rotation.set(0.12, 0, 0.18);
+      rig.armR.shoulderPivot.rotation.set(0.16, 0, -0.16);
+      rig.armL.elbowPivot.rotation.x = -0.28;
+      rig.armR.elbowPivot.rotation.x = -0.32;
+      rig.upperBody.rotation.z = 0.08;
+      // Draped along the torso: wide in X, long in body-Y, thin in chest-Z.
+      // The old box was thin on Y, so the lying rotation turned it into a
+      // vertical red board.
+      const blanket = new THREE.Mesh(
+        new THREE.BoxGeometry(0.58, 0.72, 0.03),
+        new THREE.MeshStandardMaterial({ color: 0x5a2b26, roughness: 0.96 })
+      );
+      blanket.position.set(0, 0.34, 0.15);
+      blanket.rotation.x = 0.04;
+      rig.chestNode.add(blanket);
+      addSolidCollider(5.2, -27.4, 0.45, 0.95, 0.35, floorY + 0.4, false);
+    }
+
     // TARIQ: Scavenger with Yellow Safety Hardhat, Headlamp & Giant Salvage Rig
     buildDetailedNpc({
       name: 'TARIQ',
@@ -9308,6 +9615,72 @@
     // =========================================================================
     // 8D. DYNAMIC WORLD COLLAPSE SYSTEM (SEISMIC TREMORS, DUST CASCADES & BROWNOUTS)
     // =========================================================================
+
+    let thunderArmed = true;
+    let quarantineCrossed = false;
+    let quarantinePrevZ = null;
+    function playQuarantineStatic() {
+      if (!audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        const scale = (typeof sfxVolumeScale !== 'undefined' ? sfxVolumeScale : 0.8);
+        const noiseBuffer = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.28), audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1400, now);
+        filter.Q.value = 0.7;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.07 * scale, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start(now);
+        noise.stop(now + 0.28);
+      } catch (e) {}
+    }
+    function playThunderCrack() {
+      if (!audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        const scale = (typeof sfxVolumeScale !== 'undefined' ? sfxVolumeScale : 0.8);
+        const noiseBuffer = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.55), audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, now);
+        filter.frequency.exponentialRampToValueAtTime(90, now + 0.5);
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.16 * scale, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+        const body = audioCtx.createOscillator();
+        body.type = 'sine';
+        body.frequency.setValueAtTime(70, now);
+        body.frequency.exponentialRampToValueAtTime(38, now + 0.45);
+        const bodyGain = audioCtx.createGain();
+        bodyGain.gain.setValueAtTime(0.0001, now);
+        bodyGain.gain.linearRampToValueAtTime(0.1 * scale, now + 0.03);
+        bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        body.connect(bodyGain);
+        bodyGain.connect(audioCtx.destination);
+        noise.start(now);
+        body.start(now);
+        noise.stop(now + 0.55);
+        body.stop(now + 0.52);
+      } catch (e) {}
+    }
 
     // Sound synthesis for deep tectonic tremor
     function playSeismicTremorSound() {
@@ -11213,6 +11586,17 @@
       // Always enforce solid OBB collisions every frame (prevents any car or pillar clipping!)
       resolveSolidCollisions(playerGroup.position);
 
+      if (!quarantineCrossed) {
+        const px = playerGroup.position.x;
+        const pz = playerGroup.position.z;
+        if (quarantinePrevZ !== null && Math.abs(px) < 1.55 && quarantinePrevZ <= -36.65 && pz > -36.65) {
+          quarantineCrossed = true;
+          showHudToast('CELAH KARANTINA DILEWATI', { duration: 2800, tone: 'warn' });
+          playQuarantineStatic();
+        }
+        quarantinePrevZ = pz;
+      }
+
       // VERTICAL JUMP & GRAVITY PHYSICS
       const floorY = getGroundHeightAt(playerGroup.position.x, playerGroup.position.z, playerGroup.position.y);
       playerVelY += GRAVITY * delta;
@@ -11400,7 +11784,9 @@
             role: npcs[i].role,
             tag: npcs[i].tag,
             dialogue: npcs[i].dialogue,
-            prompt: npcs[i].isTerminal ? `Periksa ${npcs[i].name} [E]` : `Bicara dengan ${npcs[i].name} [E]`
+            prompt: npcs[i].lying
+              ? `Periksa ${npcs[i].name} [E]`
+              : (npcs[i].isTerminal ? `Periksa ${npcs[i].name} [E]` : `Bicara dengan ${npcs[i].name} [E]`)
           };
         }
       }
@@ -11510,6 +11896,14 @@
       skyDomeMat.uniforms.bolt.value = bolt;
       stormLight.intensity = bolt * 18;
       stormLight.position.set(playerGroup.position.x, 42, playerGroup.position.z - 18);
+      if (bolt > 0.85) {
+        if (thunderArmed) {
+          thunderArmed = false;
+          playThunderCrack();
+        }
+      } else if (bolt < 0.05) {
+        thunderArmed = true;
+      }
 
       rainMat.uniforms.uTime.value = time;
       rainMesh.position.set(playerGroup.position.x, 0, playerGroup.position.z);
@@ -11616,7 +12010,11 @@
         const rig = npc.rig;
         if (!rig) return; // Skip non-human lore terminals / stations
 
-
+        if (npc.lying) {
+          const sickBreath = 1 + Math.sin(time * 1.15 + idx) * 0.03;
+          if (rig.chestNode) rig.chestNode.scale.set(sickBreath, 1, sickBreath);
+          return;
+        }
 
         if (npc.patrolRange > 0 && !isDialogOpen) {
           npc.group.position.z += npc.patrolDir * 1.65 * delta;

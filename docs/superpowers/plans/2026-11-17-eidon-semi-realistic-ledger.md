@@ -248,4 +248,31 @@ lights or shadow casters were added.
 Still open: the wet-lane reflection does not yet mirror practicals; the
 streetlamp cone is still a hard-edged wedge up close.
 
+## Round 8 - quarantine checkpoint and EV review (Nov 26)
+
+Brief: give the first route an authored RE/TLOU beat and review EV's uncommitted
+street pass before C continues.
+
+| Tell | Change |
+|------|--------|
+| Spawn opened into an unmarked street | Quarantine checkpoint at z = -37: four jersey barriers with a 3.4 m gap, bright yellow/black tape, luggage trail, stretcher, overturned table, radio terminal, papers, drums and a hazard-striped ground stencil. Merged with `flattenStaticGroup` |
+| The gap had no feedback | Crossing at `|x| < 1.55` fires `CELAH KARANTINA DILEWATI` plus a short radio-static cue; `RADIO POS KARANTINA` is an interactable terminal |
+| Tape disappeared against the barrier | Replaced the dark hazard clone with a 128x32 yellow/black tape texture; ribbons moved to the player side (z = -37.18) and raised to ~1.1 m |
+| SITI's blanket was a vertical red board | Blanket re-authored as a thin torso-length cloth (0.58 x 0.72 x 0.03) on the chest node; stray dialogue quote removed |
+
+EV pass reviewed: brick coursing on `texBrutalist`, torn awnings, hollow roof
+collapse, merged fire escapes, `rustSedanBodyGeo` for damaged sedans, wreck
+materials, and the lying SITI NPC. No duplicate declarations; every new
+material and geometry is referenced.
+
+Verification: `node --check` exit 0, console errors `[]`, spawn `(0, -44)`, HP
+100, crossing toast fires, SITI world bbox minY 0.036 / maxY 0.662, focused-tab
+sample 59.4 FPS at pixel ratio 1.25 (~1225 calls and ~405k triangles per
+frame). Screenshots reviewed at 1280x880.
+
+Still open: the tape is still thin at 7 m; SITI reads low-contrast beside the
+wreck at `(4.6, -23)`; the wet lane does not mirror practicals yet. C should
+replace the brittle `solidColliders.pop()` at line 9129 with an index-based
+removal and guard the fire-escape ladder height on short buildings.
+
 
