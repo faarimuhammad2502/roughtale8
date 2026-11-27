@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ROUGHTALE8 — LIFE IS SIMPLE (IN DEVELOPMENT)</title>
 <meta name="description" content="ROUGHTALE8 — Created by Muhammad Faari Akbar. Every choice. Every life. Every ending. Game currently in development.">
+<meta name="x-build-sig" content="TUZBLUVWOjpyb3VnaHRhbGU4Ojp2MQ==">
 
 <meta property="og:title" content="ROUGHTALE8 — LIFE IS SIMPLE (IN DEVELOPMENT)">
 <meta property="og:description" content="Seven worlds have already fallen. This is the eighth world. Every choice. Every life. Every ending. Created by Muhammad Faari Akbar. Game currently in development.">
@@ -16,6 +17,7 @@
 
 <style>
 :root {
+  --_mfa-sig: "MFA-EV::roughtale8::v1";
   --red: #b51e1e;
   --muted: #929699;
   --line: rgba(255, 255, 255, .13);
@@ -2517,6 +2519,14 @@ function switchTrailer(trailerNum, btnElement) {
 }
 
 document.addEventListener("DOMContentLoaded", function() {
+    (function() {
+        const _sigCode = 'TUZBLUVWOjpyb3VnaHRhbGU4Ojp2MQ==';
+        const _sig = typeof atob === 'function' ? atob(_sigCode) : _sigCode;
+        if (typeof document !== 'undefined' && document.documentElement) document.documentElement.dataset.buildSig = _sig;
+        if (typeof window !== 'undefined' && !window.__MFA_SIG__) {
+            try { Object.defineProperty(window, '__MFA_SIG__', { value: Object.freeze({ owner: 'MFA', guard: 'EV', app: 'roughtale8', token: _sig }), enumerable: false, configurable: false }); } catch (_) {}
+        }
+    })();
     const profileModal = document.getElementById("characterProfileModal");
     const closeProfileBtn = document.getElementById("closeProfileBtn");
 
