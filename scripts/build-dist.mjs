@@ -93,6 +93,8 @@ function build() {
     }
   }
   for (const dir of CONFIG.copyDirs) copyRecursive(path.join(rootDir, dir), path.join(distDir, dir));
+  const vercelCfg = path.join(rootDir, 'vercel.json');
+  if (fs.existsSync(vercelCfg)) fs.copyFileSync(vercelCfg, path.join(distDir, 'vercel.json'));
 }
 
 build();
