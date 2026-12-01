@@ -1,0 +1,10 @@
+{
+  "name": "roughtale8",
+  "private": true,
+  "version": "1.0.0",
+  "description": "ROUGHTALE8 — Official Showcase & Prototype Hub",
+  "scripts": {
+    "build:hardened": "node scripts/build-dist.mjs"
+  },
+  "author": "Muhammad Faari Akbar (MFA-EV)"
+}

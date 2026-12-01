@@ -47,9 +47,22 @@ class BlazingFastHandler(SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", "public, max-age=604800, immutable")
         else:
             self.send_header("Cache-Control", "no-cache")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Origin", f"http://{HOST}:{PORT}")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Connection", "keep-alive")
         super().end_headers()
+
+    def do_GET(self):
+        clean_path = self.path.split("?", 1)[0].lstrip("/")
+        low = clean_path.lower()
+        if any(part.startswith(".") for part in clean_path.split("/") if part) or low.endswith((".py", ".md", ".bat", ".cs", ".txt")):
+            self.send_error(403, "Forbidden")
+            return
+        super().do_GET()
+
+    def list_directory(self, path):
+        self.send_error(403, "Directory listing disabled")
+        return None
 
     def copyfile(self, source, outputfile):
         shutil.copyfileobj(source, outputfile, 262144)
